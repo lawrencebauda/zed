@@ -10,20 +10,34 @@
 <link rel="canonical" href="https://lawrencebauda.com/termsofservice">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #05070f;
-    --panel: rgba(5, 7, 15, 0.86);
-    --text: #f4f4f6;
-    --rule: #f4f4f6;
+    --color-ink: #0a0a0a;
+    --color-ink-soft: #111111;
+    --color-mist: #f4f4f0;
+    --color-accent-2: #b8b8b2;
+    --color-accent-3: #73736d;
+    --line: rgba(255, 255, 255, 0.15);
+    --line-strong: rgba(255, 255, 255, 0.3);
+    --panel: rgba(10, 10, 10, 0.88);
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
+  html, body { margin: 0; padding: 0; }
   body {
-    font-family: "DejaVu Sans", "Segoe UI", Verdana, Arial, sans-serif;
-    line-height: 1.35;
+    background: var(--color-ink);
+    color: var(--color-mist);
+    font-family: 'Inter', sans-serif;
+    overflow-x: hidden;
     -webkit-font-smoothing: antialiased;
   }
+  .font-mono, .mono { font-family: 'JetBrains Mono', monospace; }
+  ::-webkit-scrollbar { width: 8px; }
+  ::-webkit-scrollbar-track { background: #0a0a0a; }
+  ::-webkit-scrollbar-thumb { background: #3a3a37; border: 2px solid #0a0a0a; }
+  ::-webkit-scrollbar-thumb:hover { background: #5a5a55; }
   ::selection { background: #f4f4f0; color: #0a0a0a; }
 
   /* Digital rain: same effect and 50% brightness as the home page */
@@ -40,53 +54,70 @@
     z-index: 1;
     max-width: 1100px;
     margin: 24px auto;
-    padding: 28px 28px 20px;
+    padding: 32px 28px 22px;
     background: var(--panel);
-    backdrop-filter: blur(2px);
-    border: 1px solid rgba(255,255,255,0.08);
+    backdrop-filter: blur(6px);
+    border: 1px solid var(--line);
   }
 
   h1.title {
     margin: 0;
     text-align: center;
-    font-family: "Inter", "Helvetica Neue", Arial, sans-serif;
-    font-weight: 800;
-    font-size: clamp(1.4rem, 4.6vw, 3.1rem);
-    letter-spacing: -0.02em;
-    line-height: 1.1;
+    font-weight: 500;
+    font-size: clamp(1.6rem, 4.6vw, 3.1rem);
+    letter-spacing: -0.04em;
+    line-height: 1.05;
   }
-  hr { border: 0; border-top: 3px solid var(--rule); margin: 18px 0; }
-  hr.thin { border-top-width: 2px; }
+  hr { border: 0; border-top: 1px solid var(--line-strong); margin: 20px 0; }
+  hr.thin { border-top-color: var(--line); }
 
   .brand { text-align: center; }
-  .brand h2 { margin: 0 0 4px; font-size: clamp(1.4rem, 3vw, 2rem); font-weight: 800; }
-  .brand a { color: var(--text); text-decoration: none; font-size: 1.05rem; }
-  .brand a:hover, .brand a:focus-visible { text-decoration: underline; }
+  .brand h2 { margin: 0 0 6px; font-size: clamp(1.4rem, 3vw, 2rem); font-weight: 500; letter-spacing: -0.03em; }
+  .brand a {
+    color: rgba(244, 244, 240, 0.7);
+    text-decoration: none;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+    letter-spacing: 0.04em;
+    transition: color .2s;
+  }
+  .brand a:hover, .brand a:focus-visible { color: var(--color-mist); text-decoration: underline; }
 
   .notice { text-align: center; padding: 6px 12px; }
-  .notice h3 { margin: 0 0 10px; font-size: clamp(1.15rem, 2.4vw, 1.6rem); font-weight: 800; }
-  .notice p { margin: 0 auto; max-width: 62ch; font-style: italic; font-weight: 700; font-size: 1rem; line-height: 1.4; }
+  .notice h3 { margin: 0 0 10px; font-size: clamp(1.1rem, 2.4vw, 1.5rem); font-weight: 500; letter-spacing: -0.03em; }
+  .notice p {
+    margin: 0 auto; max-width: 64ch;
+    font-style: italic; font-weight: 500; font-size: 0.98rem; line-height: 1.5;
+    color: rgba(244, 244, 240, 0.85);
+  }
 
-  .columns { display: grid; grid-template-columns: 1fr 2px 1fr; gap: 0 22px; margin-top: 4px; }
-  .divider { background: var(--rule); width: 2px; }
-  section.term { margin-bottom: 20px; }
-  section.term h3 { margin: 0 0 8px; font-size: 1.3rem; font-weight: 800; line-height: 1.15; }
-  section.term ul { margin: 0; padding-left: 36px; }
-  section.term li { font-size: 0.93rem; line-height: 1.45; }
+  .columns { display: grid; grid-template-columns: 1fr 1px 1fr; gap: 0 24px; margin-top: 4px; }
+  .divider { background: var(--line-strong); width: 1px; }
+  section.term { margin-bottom: 22px; }
+  section.term h3 { margin: 0 0 10px; font-size: 1.2rem; font-weight: 500; letter-spacing: -0.02em; line-height: 1.2; color: var(--color-mist); }
+  section.term ul { margin: 0; padding-left: 28px; }
+  section.term li { font-size: 0.9rem; line-height: 1.6; color: rgba(244, 244, 240, 0.85); }
+  section.term li::marker { color: var(--color-accent-3); }
   section.term li + li { margin-top: 6px; }
-  section.term .block { padding-left: 18px; }
-  section.term .block p { margin: 0 0 8px; font-size: 0.9rem; line-height: 1.4; }
+  section.term .block { padding-left: 4px; }
+  section.term .block p { margin: 0 0 10px; font-size: 0.9rem; line-height: 1.6; color: rgba(244, 244, 240, 0.85); }
 
   footer { text-align: center; padding-top: 6px; }
-  footer a { color: var(--text); font-weight: 700; font-size: 1.2rem; text-decoration: none; }
-  footer a:hover, footer a:focus-visible { text-decoration: underline; }
-  a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  footer a {
+    color: rgba(244, 244, 240, 0.7);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem; font-weight: 600;
+    letter-spacing: 0.14em; text-transform: uppercase;
+    text-decoration: none; transition: color .2s;
+  }
+  footer a:hover, footer a:focus-visible { color: var(--color-mist); }
+  a:focus-visible { outline: 2px solid var(--color-mist); outline-offset: 3px; }
 
   @media (max-width: 800px) {
-    .page { margin: 0; padding: 18px 14px; border: 0; }
+    .page { margin: 0; padding: 20px 16px; border: 0; }
     .columns { grid-template-columns: 1fr; }
     .divider { display: none; }
-    section.term ul { padding-left: 22px; }
+    section.term ul { padding-left: 20px; }
     section.term .block { padding-left: 0; }
   }
 </style>
