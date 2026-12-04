@@ -9,12 +9,114 @@
 <meta property="og:site_name" content="Lawrence Bauda">
 <meta name="theme-color" content="#0a0a0a">
 <meta name="color-scheme" content="dark">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="index, follow, max-snippet:-1">
 <link rel="canonical" href="https://lawrencebauda.com/termsofservice">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "name": "Terms of Service & Data Privacy Notice | ZE Documentation",
+  "url": "https://lawrencebauda.com/termsofservice",
+  "inLanguage": "en-PH",
+  "isPartOf": { "@type": "WebSite", "name": "Lawrence Bauda", "url": "https://lawrencebauda.com/" },
+  "about": { "@type": "Organization", "name": "ZE Documentation" }
+}
+</script>
+<script id="shield">
+(function () {
+  'use strict';
+  // Search engines and AI crawlers are never restricted
+  if (/bot|crawl|spider|slurp|bingpreview|googlebot|gptbot|oai-searchbot|chatgpt|claude|anthropic|perplexity|applebot|duckduckbot|baiduspider|yandex|facebookexternalhit|linkedinbot|twitterbot|ccbot|bytespider|amazonbot|lighthouse/i.test(navigator.userAgent)) { return; }
+  var root = document.documentElement;
+  var noop = function () {};
+
+  // Never show this page inside someone else's frame
+  try { if (window.top !== window.self) { window.top.location = window.self.location; } }
+  catch (e) { root.style.display = 'none'; }
+
+  function stop(e) { if (e.cancelable) e.preventDefault(); if (e.stopPropagation) e.stopPropagation(); return false; }
+
+  // Right-click, copy/cut/paste, select, drag, long-press menu
+  ['contextmenu', 'copy', 'cut', 'selectstart', 'dragstart', 'drop'].forEach(function (t) {
+    document.addEventListener(t, stop, true);
+  });
+
+  // Shortcuts: DevTools, view-source, save, print, select-all, copy
+  document.addEventListener('keydown', function (e) {
+    var k = (e.code || '').toLowerCase();
+    var ctrl = e.ctrlKey || e.metaKey;
+    var blocked =
+      e.key === 'F12' ||
+      (ctrl && e.shiftKey && ['keyi', 'keyj', 'keyc', 'keyk', 'keym'].indexOf(k) > -1) ||   // DevTools panels
+      (e.metaKey && e.altKey && ['keyi', 'keyj', 'keyc', 'keyu'].indexOf(k) > -1) ||        // macOS DevTools / source
+      (ctrl && ['keyu', 'keys', 'keyp', 'keya', 'keyc', 'keyx'].indexOf(k) > -1);           // source, save, print, select, copy
+    if (blocked) { hideFor(2500); return stop(e); }
+    // Screenshot shortcuts: Win+Shift+S, Ctrl+Shift+S, macOS Cmd+Shift+3/4/5
+    if ((e.shiftKey && (e.metaKey || e.ctrlKey) && (k === 'keys' || k === 'digit3' || k === 'digit4' || k === 'digit5'))) {
+      hideFor(3000); return stop(e);
+    }
+    if (e.key === 'PrintScreen') { wipeClipboard(); hideFor(3000); return stop(e); }
+  }, true);
+  document.addEventListener('keyup', function (e) {
+    if (e.key === 'PrintScreen') { wipeClipboard(); hideFor(3000); }
+  }, true);
+
+  // Overwrite the clipboard after a Print Screen press
+  function wipeClipboard() {
+    try { navigator.clipboard.writeText(' ').catch(noop); } catch (e) {}
+  }
+
+  // Hide content briefly (screenshot tools / app switching)
+  var hideTimer = null;
+  function hideFor(ms) {
+    root.classList.add('shield-hide');
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(function () { if (document.hasFocus()) root.classList.remove('shield-hide'); }, ms);
+  }
+  window.addEventListener('blur', function () { root.classList.add('shield-hide'); });
+  window.addEventListener('focus', function () { root.classList.remove('shield-hide'); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) root.classList.add('shield-hide'); else if (document.hasFocus()) root.classList.remove('shield-hide');
+  });
+  window.addEventListener('beforeprint', function () { root.classList.add('shield-hide'); });
+  window.addEventListener('afterprint', function () { root.classList.remove('shield-hide'); });
+
+  // Silence the console
+  try { ['log', 'info', 'warn', 'error', 'debug', 'table', 'dir', 'trace'].forEach(function (m) { console[m] = noop; }); } catch (e) {}
+
+  // DevTools detection (desktop only, so phones are never affected)
+  var desktop = window.matchMedia && window.matchMedia('(pointer: fine)').matches && !/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+  var locked = false;
+  function lock() {
+    if (locked) return;
+    locked = true;
+    try { document.body.innerHTML = '<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0a0a0a;color:#f4f4f0;font:500 14px \'JetBrains Mono\',monospace;letter-spacing:.06em;text-align:center;padding:24px">Developer tools are not allowed on this page.<br>Close them to continue.</div>'; } catch (e) {}
+  }
+  function check() {
+    var open = false;
+    // 1) docked DevTools change the gap between window and viewport size
+    if (window.outerWidth - window.innerWidth > 200 || window.outerHeight - window.innerHeight > 220) open = true;
+    // 2) a debugger statement stalls only while DevTools is attached
+    var t = performance.now();
+    (function () { debugger; })();
+    if (performance.now() - t > 120) open = true;
+    if (open) lock(); else if (locked) window.location.reload();
+  }
+  if (desktop) {
+    document.addEventListener('DOMContentLoaded', function () {
+      check();
+      setInterval(check, 1000);
+      window.addEventListener('resize', check);
+    });
+  }
+})();
+</script>
 <style>
   :root {
     --color-ink: #0a0a0a;
@@ -182,16 +284,27 @@
     * { transition: none !important; }
   }
 
-  /* Printing: plain black on white, no rain */
+  /* Printing / Save as PDF is blocked: the page prints blank */
   @media print {
-    #matrixCanvas { display: none; }
-    html, body { background: #fff; color: #000; }
-    .page { width: 100%; margin: 0; padding: 0; background: none; border: 0; backdrop-filter: none; }
-    .notice p, section.term li, section.term .block p, section.term h3, .brand a, footer a { color: #000; }
-    hr { border-top-color: #000; }
-    .divider { background: #000; }
-    section.term { break-inside: avoid; }
+    html, body { background: #fff !important; }
+    body * { display: none !important; }
+    body::before {
+      content: "Printing is disabled for this page.";
+      display: block !important;
+      color: #000; font: 16px 'Inter', sans-serif; padding: 24px;
+    }
   }
+
+  /* Anti-copy: no text selection, dragging or long-press menus */
+  html, body, .page, .page * {
+    -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none; user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-user-drag: none;
+  }
+  ::selection { background: transparent; color: inherit; }
+
+  /* Content hides while the window loses focus or a capture shortcut is pressed */
+  html.shield-hide .page, html.shield-hide #matrixCanvas { visibility: hidden !important; }
 </style>
 </head>
 <body>
