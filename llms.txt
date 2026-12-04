@@ -11,6 +11,9 @@
 - [Stick Run Security Patching](https://lawrencebauda.com/#work): Zero-day exploit discovery and software helper patching (2016–2017).
 - [Multi-App Fleet Operations](https://lawrencebauda.com/#work): Logistics and transport execution across Lalamove, Move It, and JoyRide MC Taxis (2022–2025).
 
+## Legal
+- [Terms of Service & Data Privacy Notice](https://lawrencebauda.com/termsofservice): ZE Documentation terms covering OTP authorization, document responsibility, data privacy (RA 10173), liability, fees and governing law.
+
 ## Technical Expertise
 - **Frontend & Interfaces:** TypeScript, React, Next.js, Tailwind CSS, ExtendScript / Photoshop JSX, Lua (MTA:SA).
 - **Backend & Automation:** Node.js, Python, Playwright, Flask, REST APIs.

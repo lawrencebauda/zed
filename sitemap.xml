@@ -16,6 +16,14 @@
     <priority>0.90</priority>
   </url>
   
+  <!-- Terms of Service -->
+  <url>
+    <loc>https://lawrencebauda.com/termsofservice</loc>
+    <lastmod>2026-12-04</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.50</priority>
+  </url>
+  
   <!-- Main Anchor Sections / Views -->
   <url>
     <loc>https://lawrencebauda.com/#work</loc>
