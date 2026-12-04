@@ -203,6 +203,8 @@
       input::selection, textarea::selection { background: #f4f4f0; color: #0a0a0a; }
       html.shield-hide body { visibility: hidden !important; }
       html.shield-hide { background: #0a0a0a; }
+      html.shield-pending body { visibility: hidden !important; }
+      html.shield-pending { background: #0a0a0a; }
       @media print {
         html, body { background: #fff !important; }
         body * { display: none !important; }
@@ -245,65 +247,102 @@
     if (blocked) { hideFor(2500); return stop(e); }
     // Screenshot shortcuts: Win+Shift+S, Ctrl+Shift+S, macOS Cmd+Shift+3/4/5
     if ((e.shiftKey && (e.metaKey || e.ctrlKey) && (k === 'keys' || k === 'digit3' || k === 'digit4' || k === 'digit5'))) {
-      hideFor(3000); return stop(e);
+      hideFor(CAPTURE_MS); return stop(e);
     }
-    if (e.key === 'PrintScreen') { wipeClipboard(); hideFor(3000); return stop(e); }
-  }, true);
-  document.addEventListener('keyup', function (e) {
-    if (e.key === 'PrintScreen') { wipeClipboard(); hideFor(3000); }
   }, true);
 
-  // Overwrite the clipboard after a Print Screen press
-  function wipeClipboard() {
-    try { navigator.clipboard.writeText(' ').catch(noop); } catch (e) {}
+  // ---- Capture shield -------------------------------------------------
+  // One state machine decides visibility, so a second Print Screen, a focus event or an
+  // expiring timer can never un-hide the page while a capture window is still active.
+  var CAPTURE_MS = 4000;
+  var lockUntil = 0;
+  var seenFocus = document.hasFocus();
+  var cover = null;
+
+  function isPrint(e) { return e.key === 'PrintScreen' || e.code === 'PrintScreen' || e.keyCode === 44 || e.which === 44; }
+
+  function ensureCover() {
+    if (cover && cover.isConnected) return cover;
+    cover = document.createElement('div');
+    cover.id = 'shield-cover';
+    cover.setAttribute('aria-hidden', 'true');
+    cover.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;width:100vw;height:100vh;height:100dvh;z-index:2147483647;background:#0a0a0a;display:none;pointer-events:auto;';
+    root.appendChild(cover);
+    return cover;
   }
-
-  // Hide content briefly (screenshot tools / app switching)
-  var hideTimer = null;
+  function shouldHide() {
+    return Date.now() < lockUntil || document.hidden || (seenFocus && !document.hasFocus());
+  }
+  function render() {
+    if (locked) return;
+    var h = shouldHide();
+    root.classList.toggle('shield-hide', h);
+    ensureCover().style.display = h ? 'block' : 'none';
+  }
   function hideFor(ms) {
-    root.classList.add('shield-hide');
-    clearTimeout(hideTimer);
-    hideTimer = setTimeout(function () { if (document.hasFocus()) root.classList.remove('shield-hide'); }, ms);
+    lockUntil = Math.max(lockUntil, Date.now() + ms);   // presses only ever extend the window
+    render();
   }
-  window.addEventListener('blur', function () {
-    // Clicking inside an embedded frame also blurs the window; don't hide for that
-    if (document.activeElement && document.activeElement.tagName === 'IFRAME') return;
-    root.classList.add('shield-hide');
+
+  // Overwrite the clipboard repeatedly while the capture window is open
+  function wipeClipboard() {
+    var go = function () { try { navigator.clipboard.writeText(' ').catch(noop); } catch (e) {} };
+    go(); setTimeout(go, 120); setTimeout(go, 600); setTimeout(go, 1500);
+  }
+  function onPrintKey(e) { wipeClipboard(); hideFor(CAPTURE_MS); return stop(e); }
+  ['keydown', 'keyup', 'keypress'].forEach(function (t) {
+    window.addEventListener(t, function (e) { if (isPrint(e)) return onPrintKey(e); }, true);
+    document.addEventListener(t, function (e) { if (isPrint(e)) return onPrintKey(e); }, true);
   });
-  window.addEventListener('focus', function () { root.classList.remove('shield-hide'); });
-  document.addEventListener('visibilitychange', function () {
-    if (document.hidden) root.classList.add('shield-hide'); else if (document.hasFocus()) root.classList.remove('shield-hide');
-  });
-  window.addEventListener('beforeprint', function () { root.classList.add('shield-hide'); });
-  window.addEventListener('afterprint', function () { root.classList.remove('shield-hide'); });
+
+  window.addEventListener('focus', function () { seenFocus = true; render(); });
+  window.addEventListener('blur', render);
+  window.addEventListener('pageshow', render);
+  window.addEventListener('resize', render);
+  document.addEventListener('visibilitychange', render);
+  window.addEventListener('beforeprint', function () { hideFor(CAPTURE_MS); });
+  setInterval(render, 100);
+  render();
 
   // Silence the console
   try { ['log', 'info', 'warn', 'error', 'debug', 'table', 'dir', 'trace'].forEach(function (m) { console[m] = noop; }); } catch (e) {}
 
-  // DevTools detection (desktop only, so phones are never affected)
+  // ---- DevTools detection (desktop only, so phones are never affected) ----
+  // Runs immediately while the head is still loading: with DevTools open, the page content
+  // is never parsed or shown. The page stays hidden until the first check has passed.
   var desktop = window.matchMedia && window.matchMedia('(pointer: fine)').matches && !/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
   var locked = false;
+  var LOCK_HTML = '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Blocked</title>' +
+    '<style>html,body{margin:0;height:100%;background:#0a0a0a;color:#f4f4f0}body{display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;font:500 14px/1.6 monospace;letter-spacing:.06em}</style></head>' +
+    '<body><p>Developer tools are not allowed on this page.<br>Close them to continue.</p></body>';
+
   function lock() {
     if (locked) return;
     locked = true;
-    try { document.body.innerHTML = '<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0a0a0a;color:#f4f4f0;font:500 14px \'JetBrains Mono\',monospace;letter-spacing:.06em;text-align:center;padding:24px">Developer tools are not allowed on this page.<br>Close them to continue.</div>'; } catch (e) {}
+    try { window.stop(); } catch (e) {}      // halt the parser: nothing else from the page is read or run
+    try { root.className = ''; root.removeAttribute('style'); root.innerHTML = LOCK_HTML; } catch (e) {}   // wipe everything already parsed
   }
-  function check() {
+  function devtoolsOpen() {
     var open = false;
-    // 1) docked DevTools change the gap between window and viewport size
+    // 1) docked DevTools shrink the viewport relative to the window
     if (window.outerWidth - window.innerWidth > 200 || window.outerHeight - window.innerHeight > 220) open = true;
     // 2) a debugger statement stalls only while DevTools is attached
     var t = performance.now();
     (function () { debugger; })();
     if (performance.now() - t > 120) open = true;
-    if (open) lock(); else if (locked) window.location.reload();
+    return open;
   }
+  function check() {
+    if (devtoolsOpen()) lock();
+    else if (locked) window.location.reload();
+  }
+
   if (desktop) {
-    document.addEventListener('DOMContentLoaded', function () {
-      check();
-      setInterval(check, 1000);
-      window.addEventListener('resize', check);
-    });
+    root.classList.add('shield-pending');     // hide everything until the first check passes
+    check();
+    if (!locked) root.classList.remove('shield-pending');
+    setInterval(check, 1000);
+    window.addEventListener('resize', check);
   }
 })();
 </script>
