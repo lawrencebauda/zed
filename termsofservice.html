@@ -2,11 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Terms of Service &amp; Data Privacy Notice | ZE Documentation</title>
 <meta name="description" content="Terms of Service and Data Privacy Notice of ZE Documentation, covering OTP authorization, document responsibility, data privacy under RA 10173, liability, fees and governing law.">
 <meta property="og:title" content="Terms of Service &amp; Data Privacy Notice | ZE Documentation">
 <meta property="og:site_name" content="Lawrence Bauda">
+<meta name="theme-color" content="#0a0a0a">
+<meta name="color-scheme" content="dark">
 <link rel="canonical" href="https://lawrencebauda.com/termsofservice">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
@@ -25,7 +27,10 @@
     --panel: rgba(10, 10, 10, 0.88);
   }
   * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   html, body { margin: 0; padding: 0; }
+  body { min-height: 100vh; min-height: 100dvh; }
+  img, canvas { max-width: 100%; }
   body {
     background: var(--color-ink);
     color: var(--color-mist);
@@ -52,9 +57,11 @@
   .page {
     position: relative;
     z-index: 1;
-    max-width: 1100px;
-    margin: 24px auto;
-    padding: 32px 28px 22px;
+    width: min(1100px, calc(100% - 32px));
+    margin: clamp(12px, 3vw, 32px) auto;
+    padding: clamp(18px, 3.5vw, 34px) clamp(14px, 3vw, 30px) 22px;
+    overflow-wrap: anywhere;
+    word-break: normal;
     background: var(--panel);
     backdrop-filter: blur(6px);
     border: 1px solid var(--line);
@@ -113,12 +120,77 @@
   footer a:hover, footer a:focus-visible { color: var(--color-mist); }
   a:focus-visible { outline: 2px solid var(--color-mist); outline-offset: 3px; }
 
+  /* Large screens */
+  @media (min-width: 1600px) {
+    .page { width: min(1280px, calc(100% - 64px)); }
+    section.term li, section.term .block p { font-size: 0.98rem; }
+    .notice p { font-size: 1.05rem; }
+  }
+
+  /* Tablets and small laptops: keep two columns but tighten */
+  @media (max-width: 1000px) {
+    .columns { gap: 0 18px; }
+    section.term h3 { font-size: 1.1rem; }
+    section.term li, section.term .block p { font-size: 0.88rem; }
+  }
+
+  /* Phones and narrow tablets: one column, full width, notch safe */
   @media (max-width: 800px) {
-    .page { margin: 0; padding: 20px 16px; border: 0; }
+    .page {
+      width: 100%;
+      margin: 0;
+      min-height: 100vh; min-height: 100dvh;
+      border: 0;
+      padding-top: calc(20px + env(safe-area-inset-top, 0px));
+      padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+      padding-left: calc(16px + env(safe-area-inset-left, 0px));
+      padding-right: calc(16px + env(safe-area-inset-right, 0px));
+    }
     .columns { grid-template-columns: 1fr; }
     .divider { display: none; }
+    section.term { padding-top: 4px; }
+    section.term + section.term, .col + .divider + .col { border-top: 0; }
     section.term ul { padding-left: 20px; }
     section.term .block { padding-left: 0; }
+    section.term li, section.term .block p { font-size: 0.95rem; line-height: 1.65; }
+    .notice { padding: 6px 0; }
+    .notice p { font-size: 0.95rem; }
+    .brand a, footer a { display: inline-block; padding: 12px 8px; }  /* 44px touch target */
+  }
+
+  /* Very small phones */
+  @media (max-width: 360px) {
+    h1.title { font-size: 1.45rem; }
+    section.term h3 { font-size: 1.05rem; }
+    section.term ul { padding-left: 18px; }
+  }
+
+  /* Phones in landscape: shorter vertical padding */
+  @media (max-height: 480px) and (orientation: landscape) {
+    .page { padding-top: 12px; }
+    hr { margin: 12px 0; }
+  }
+
+  /* Browsers without backdrop-filter: make the panel more solid for readability */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .page { background: rgba(10, 10, 10, 0.94); }
+  }
+
+  /* Respect reduced-motion: no animated rain */
+  @media (prefers-reduced-motion: reduce) {
+    #matrixCanvas { display: none; }
+    * { transition: none !important; }
+  }
+
+  /* Printing: plain black on white, no rain */
+  @media print {
+    #matrixCanvas { display: none; }
+    html, body { background: #fff; color: #000; }
+    .page { width: 100%; margin: 0; padding: 0; background: none; border: 0; backdrop-filter: none; }
+    .notice p, section.term li, section.term .block p, section.term h3, .brand a, footer a { color: #000; }
+    hr { border-top-color: #000; }
+    .divider { background: #000; }
+    section.term { break-inside: avoid; }
   }
 </style>
 </head>
