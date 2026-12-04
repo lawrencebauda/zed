@@ -40,11 +40,15 @@
   try { if (window.top !== window.self) { window.top.location = window.self.location; } }
   catch (e) { root.style.display = 'none'; }
 
+  // Typing, selecting and pasting stay allowed inside form fields (e.g. the login passphrase box)
+  function inField(t) {
+    return !!t && t.nodeType === 1 && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+  }
   function stop(e) { if (e.cancelable) e.preventDefault(); if (e.stopPropagation) e.stopPropagation(); return false; }
 
   // Right-click, copy/cut/paste, select, drag, long-press menu
   ['contextmenu', 'copy', 'cut', 'selectstart', 'dragstart', 'drop'].forEach(function (t) {
-    document.addEventListener(t, stop, true);
+    document.addEventListener(t, function (e) { if (inField(e.target)) return; return stop(e); }, true);
   });
 
   // Shortcuts: DevTools, view-source, save, print, select-all, copy
@@ -55,7 +59,8 @@
       e.key === 'F12' ||
       (ctrl && e.shiftKey && ['keyi', 'keyj', 'keyc', 'keyk', 'keym'].indexOf(k) > -1) ||   // DevTools panels
       (e.metaKey && e.altKey && ['keyi', 'keyj', 'keyc', 'keyu'].indexOf(k) > -1) ||        // macOS DevTools / source
-      (ctrl && ['keyu', 'keys', 'keyp', 'keya', 'keyc', 'keyx'].indexOf(k) > -1);           // source, save, print, select, copy
+      (ctrl && ['keyu', 'keys', 'keyp'].indexOf(k) > -1) ||                                   // source, save, print
+      (ctrl && ['keya', 'keyc', 'keyx'].indexOf(k) > -1 && !inField(e.target));               // select all, copy, cut (not in fields)
     if (blocked) { hideFor(2500); return stop(e); }
     // Screenshot shortcuts: Win+Shift+S, Ctrl+Shift+S, macOS Cmd+Shift+3/4/5
     if ((e.shiftKey && (e.metaKey || e.ctrlKey) && (k === 'keys' || k === 'digit3' || k === 'digit4' || k === 'digit5'))) {
@@ -79,7 +84,11 @@
     clearTimeout(hideTimer);
     hideTimer = setTimeout(function () { if (document.hasFocus()) root.classList.remove('shield-hide'); }, ms);
   }
-  window.addEventListener('blur', function () { root.classList.add('shield-hide'); });
+  window.addEventListener('blur', function () {
+    // Clicking inside an embedded frame also blurs the window; don't hide for that
+    if (document.activeElement && document.activeElement.tagName === 'IFRAME') return;
+    root.classList.add('shield-hide');
+  });
   window.addEventListener('focus', function () { root.classList.remove('shield-hide'); });
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) root.classList.add('shield-hide'); else if (document.hasFocus()) root.classList.remove('shield-hide');

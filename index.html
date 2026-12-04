@@ -195,56 +195,120 @@
         background-image: linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px), linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
         background-size: 72px 72px;
       }
-          /* Deterrents against printing / print-to-PDF */
-      @media print { html, body { display: none !important; } }
-      #shot-shield { position: fixed; inset: 0; z-index: 9999; background: #0a0a0a; display: none; }
-      #shot-shield.on { display: block; }
+    
+      /* ---- Content protection (shared with termsofservice.html) ---- */
+      html, body, body * { -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-user-drag: none; }
+      input, textarea, [contenteditable="true"] { -webkit-user-select: text; -moz-user-select: text; user-select: text; }
+      ::selection { background: transparent; color: inherit; }
+      input::selection, textarea::selection { background: #f4f4f0; color: #0a0a0a; }
+      html.shield-hide body { visibility: hidden !important; }
+      html.shield-hide { background: #0a0a0a; }
+      @media print {
+        html, body { background: #fff !important; }
+        body * { display: none !important; }
+        body::before { content: "Printing is disabled for this page."; display: block !important; color: #000; font: 16px 'Inter', sans-serif; padding: 24px; }
+      }
     </style>
+<script id="shield">
+(function () {
+  'use strict';
+  // Search engines and AI crawlers are never restricted
+  if (/bot|crawl|spider|slurp|bingpreview|googlebot|gptbot|oai-searchbot|chatgpt|claude|anthropic|perplexity|applebot|duckduckbot|baiduspider|yandex|facebookexternalhit|linkedinbot|twitterbot|ccbot|bytespider|amazonbot|lighthouse/i.test(navigator.userAgent)) { return; }
+  var root = document.documentElement;
+  var noop = function () {};
+
+  // Never show this page inside someone else's frame
+  try { if (window.top !== window.self) { window.top.location = window.self.location; } }
+  catch (e) { root.style.display = 'none'; }
+
+  // Typing, selecting and pasting stay allowed inside form fields (e.g. the login passphrase box)
+  function inField(t) {
+    return !!t && t.nodeType === 1 && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+  }
+  function stop(e) { if (e.cancelable) e.preventDefault(); if (e.stopPropagation) e.stopPropagation(); return false; }
+
+  // Right-click, copy/cut/paste, select, drag, long-press menu
+  ['contextmenu', 'copy', 'cut', 'selectstart', 'dragstart', 'drop'].forEach(function (t) {
+    document.addEventListener(t, function (e) { if (inField(e.target)) return; return stop(e); }, true);
+  });
+
+  // Shortcuts: DevTools, view-source, save, print, select-all, copy
+  document.addEventListener('keydown', function (e) {
+    var k = (e.code || '').toLowerCase();
+    var ctrl = e.ctrlKey || e.metaKey;
+    var blocked =
+      e.key === 'F12' ||
+      (ctrl && e.shiftKey && ['keyi', 'keyj', 'keyc', 'keyk', 'keym'].indexOf(k) > -1) ||   // DevTools panels
+      (e.metaKey && e.altKey && ['keyi', 'keyj', 'keyc', 'keyu'].indexOf(k) > -1) ||        // macOS DevTools / source
+      (ctrl && ['keyu', 'keys', 'keyp'].indexOf(k) > -1) ||                                   // source, save, print
+      (ctrl && ['keya', 'keyc', 'keyx'].indexOf(k) > -1 && !inField(e.target));               // select all, copy, cut (not in fields)
+    if (blocked) { hideFor(2500); return stop(e); }
+    // Screenshot shortcuts: Win+Shift+S, Ctrl+Shift+S, macOS Cmd+Shift+3/4/5
+    if ((e.shiftKey && (e.metaKey || e.ctrlKey) && (k === 'keys' || k === 'digit3' || k === 'digit4' || k === 'digit5'))) {
+      hideFor(3000); return stop(e);
+    }
+    if (e.key === 'PrintScreen') { wipeClipboard(); hideFor(3000); return stop(e); }
+  }, true);
+  document.addEventListener('keyup', function (e) {
+    if (e.key === 'PrintScreen') { wipeClipboard(); hideFor(3000); }
+  }, true);
+
+  // Overwrite the clipboard after a Print Screen press
+  function wipeClipboard() {
+    try { navigator.clipboard.writeText(' ').catch(noop); } catch (e) {}
+  }
+
+  // Hide content briefly (screenshot tools / app switching)
+  var hideTimer = null;
+  function hideFor(ms) {
+    root.classList.add('shield-hide');
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(function () { if (document.hasFocus()) root.classList.remove('shield-hide'); }, ms);
+  }
+  window.addEventListener('blur', function () {
+    // Clicking inside an embedded frame also blurs the window; don't hide for that
+    if (document.activeElement && document.activeElement.tagName === 'IFRAME') return;
+    root.classList.add('shield-hide');
+  });
+  window.addEventListener('focus', function () { root.classList.remove('shield-hide'); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) root.classList.add('shield-hide'); else if (document.hasFocus()) root.classList.remove('shield-hide');
+  });
+  window.addEventListener('beforeprint', function () { root.classList.add('shield-hide'); });
+  window.addEventListener('afterprint', function () { root.classList.remove('shield-hide'); });
+
+  // Silence the console
+  try { ['log', 'info', 'warn', 'error', 'debug', 'table', 'dir', 'trace'].forEach(function (m) { console[m] = noop; }); } catch (e) {}
+
+  // DevTools detection (desktop only, so phones are never affected)
+  var desktop = window.matchMedia && window.matchMedia('(pointer: fine)').matches && !/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+  var locked = false;
+  function lock() {
+    if (locked) return;
+    locked = true;
+    try { document.body.innerHTML = '<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0a0a0a;color:#f4f4f0;font:500 14px \'JetBrains Mono\',monospace;letter-spacing:.06em;text-align:center;padding:24px">Developer tools are not allowed on this page.<br>Close them to continue.</div>'; } catch (e) {}
+  }
+  function check() {
+    var open = false;
+    // 1) docked DevTools change the gap between window and viewport size
+    if (window.outerWidth - window.innerWidth > 200 || window.outerHeight - window.innerHeight > 220) open = true;
+    // 2) a debugger statement stalls only while DevTools is attached
+    var t = performance.now();
+    (function () { debugger; })();
+    if (performance.now() - t > 120) open = true;
+    if (open) lock(); else if (locked) window.location.reload();
+  }
+  if (desktop) {
+    document.addEventListener('DOMContentLoaded', function () {
+      check();
+      setInterval(check, 1000);
+      window.addEventListener('resize', check);
+    });
+  }
+})();
+</script>
 </head>
   <body>
-    <div id="shot-shield" aria-hidden="true"></div>
-    <script>
-      // Block right-click menu and common DevTools / view-source shortcuts
-      document.addEventListener('contextmenu', (e) => e.preventDefault());
-      document.addEventListener('keydown', (e) => {
-        const k = (e.key || '').toLowerCase();
-        const ctrl = e.ctrlKey || e.metaKey;
-        if (
-          e.key === 'F12' ||
-          (ctrl && e.shiftKey && ['i', 'j', 'c', 'k'].includes(k)) ||
-          (e.metaKey && e.altKey && ['i', 'j', 'c', 'u'].includes(k)) ||
-          (ctrl && ['u', 's'].includes(k))
-        ) {
-          e.preventDefault();
-          e.stopPropagation();
-        }
-      }, true);
-      document.addEventListener('dragstart', (e) => { if (e.target.tagName === 'IMG') e.preventDefault(); });
-
-      // Screenshot deterrents (browsers cannot truly block screenshots)
-      (function () {
-        const shield = document.getElementById('shot-shield');
-        const flash = () => {
-          shield.classList.add('on');
-          setTimeout(() => shield.classList.remove('on'), 1500);
-        };
-        document.addEventListener('keyup', (e) => {
-          if (e.key === 'PrintScreen') {
-            flash();
-            try { navigator.clipboard.writeText(''); } catch (_) {}
-          }
-        });
-        document.addEventListener('keydown', (e) => {
-          const k = (e.key || '').toLowerCase();
-          const ctrl = e.ctrlKey || e.metaKey;
-          if (e.key === 'PrintScreen' || (ctrl && k === 'p') || (e.metaKey && e.shiftKey && ['3', '4', '5', 's'].includes(k))) {
-            e.preventDefault();
-            flash();
-          }
-        }, true);
-        window.addEventListener('beforeprint', flash);
-      })();
-    </script>
     <div id="root">
       <div class="relative min-h-[min(100vh,1440px)]">
         <!-- Background Grid -->
