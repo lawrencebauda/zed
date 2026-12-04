@@ -166,7 +166,8 @@
     word-break: normal;
     background: var(--panel);
     backdrop-filter: blur(6px);
-    border: 1px solid var(--line);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
   }
 
   h1.title {
@@ -236,28 +237,46 @@
     section.term li, section.term .block p { font-size: 0.88rem; }
   }
 
-  /* Phones and narrow tablets: one column, full width, notch safe */
+  /* Phones and narrow tablets: one column, every block is a bordered card */
   @media (max-width: 800px) {
     .page {
       width: 100%;
       margin: 0;
       min-height: 100vh; min-height: 100dvh;
+      background: none;
       border: 0;
-      padding-top: calc(20px + env(safe-area-inset-top, 0px));
-      padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px));
-      padding-left: calc(16px + env(safe-area-inset-left, 0px));
-      padding-right: calc(16px + env(safe-area-inset-right, 0px));
+      backdrop-filter: none; -webkit-backdrop-filter: none;
+      padding-top: calc(12px + env(safe-area-inset-top, 0px));
+      padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+      padding-left: calc(12px + env(safe-area-inset-left, 0px));
+      padding-right: calc(12px + env(safe-area-inset-right, 0px));
     }
-    .columns { grid-template-columns: 1fr; }
+    hr.hide-m { display: none; }
+    .columns { grid-template-columns: 1fr; gap: 0; margin-top: 0; }
     .divider { display: none; }
-    section.term { padding-top: 4px; }
-    section.term + section.term, .col + .divider + .col { border-top: 0; }
+
+    /* Every block is its own visible card, like the guides page */
+    .box {
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(10, 10, 10, 0.85);
+      -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+      padding: 16px;
+      margin: 0 0 12px;
+    }
+    .hdr hr { margin: 14px 0; }
+    section.term { margin-bottom: 12px; }
+    .notice { padding: 16px; }
+    section.term h3 {
+      margin: 0 0 12px; padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+    }
     section.term ul { padding-left: 20px; }
     section.term .block { padding-left: 0; }
     section.term li, section.term .block p { font-size: 0.95rem; line-height: 1.65; }
-    .notice { padding: 6px 0; }
     .notice p { font-size: 0.95rem; }
     .brand a, footer a { display: inline-block; padding: 12px 8px; }  /* 44px touch target */
+    footer.box { text-align: center; padding: 6px 16px; margin-bottom: 0; }
   }
 
   /* Very small phones */
@@ -311,38 +330,41 @@
 <canvas id="matrixCanvas" aria-hidden="true"></canvas>
 
 <main class="page">
-  <h1 class="title">TERMS OF SERVICE &amp; DATA PRIVACY NOTICE</h1>
-  <hr>
-
-  <div class="brand">
+  <header class="hdr box">
+    <h1 class="title">TERMS OF SERVICE &amp; DATA PRIVACY NOTICE</h1>
+    <hr>
+    <div class="brand">
     <h2>ZE DOCUMENTATION</h2>
     <a href="https://www.facebook.com/callmerenzu" target="_blank" rel="noopener">www.facebook.com/callmerenzu</a>
   </div>
-  <hr class="thin">
+  </header>
 
-  <div class="notice">
+  <hr class="thin hide-m">
+
+  <div class="notice box">
     <h3>IMPORTANT OTP AUTHORIZATION &amp; CONSENT NOTICE</h3>
     <p>Upon giving us your OTP, you willfully allow us to process your request for assistance. Transmitting your One-Time Password (OTP) after receiving this notice serves as your clear, affirmative acceptance of these Terms of Service and Data Privacy Notice, authorizing temporary account access solely to execute your requested TNVS transaction. Failing to read these Terms prior to sending your OTP or availing of our services is not an excuse and constitutes negligence on your part. Change your password immediately once assistance is completed.</p>
   </div>
-  <hr class="thin">
+
+  <hr class="thin hide-m">
 
   <div class="columns">
     <div class="col">
-      <section class="term">
+      <section class="term box">
         <h3>01. SCOPE OF SERVICES &amp; ANTI-FIXING COMPLIANCE (RA 11032)</h3>
         <ul>
           <li>We provide legitimate clerical, document-checking, and technical encoding assistance for Transport Network Vehicle Service (TNVS) applications and Transport Network Company (TNC) onboarding (e.g., Grab, inDrive, JoyRide, LalaRide, Maxim). Pursuant to Republic Act No. 11032 (Ease of Doing Business and Efficient Government Service Delivery Act of 2018), we act strictly as your authorized administrative assistant—never as a "fixer"—and do not engage in bribery, falsification, or unauthorized influence before the Land Transportation Franchising and Regulatory Board (LTFRB), the Land Transportation Office (LTO), or any government agency. Formal physical representation requires a separate signed Authorization Letter or Special Power of Attorney (SPA).</li>
         </ul>
       </section>
 
-      <section class="term">
+      <section class="term box">
         <h3>02. EXPRESS OTP &amp; ACCOUNT ACCESS AUTHORIZATION</h3>
         <ul>
           <li>Voluntarily sending your OTP, verification code, or temporary login credentials constitutes express authorization for us to access your designated TNC or government portal solely for your active transaction. We never request OTPs outside an ongoing request. Immediately upon completion of our assistance, you must reset your password and log out all active sessions.</li>
         </ul>
       </section>
 
-      <section class="term">
+      <section class="term box">
         <h3>03. OPERATOR’S SOLE RESPONSIBILITY FOR DOCUMENTS &amp; COMPLIANCE</h3>
         <ul>
           <li>You warrant that all submitted records are genuine, accurate, and unaltered. Submitting falsified or tampered documents results in immediate service termination without refund and potential criminal liability under the Revised Penal Code and Republic Act No. 10175 (Cybercrime Prevention Act of 2012). Providing encoding or onboarding assistance does not transfer regulatory responsibility to us. You remain solely responsible for obtaining, renewing, and keeping valid all required documents—including LTO Official Receipt and Certificate of Registration (OR/CR), LTFRB Certificate of Public Convenience (CPC), Provisional Authority (PA), or applicable franchise records, Professional Driver’s License, NBI or Police Clearance, Passenger Personal Accident Insurance (PAMI), comprehensive vehicle insurance, and TNC or BIR compliance records—to maintain active status and prevent account suspensions or further deactivations.</li>
@@ -353,7 +375,7 @@
     <div class="divider" aria-hidden="true"></div>
 
     <div class="col">
-      <section class="term">
+      <section class="term box">
         <h3>04. DATA PRIVACY NOTICE (REPUBLIC ACT NO. 10173 &amp; NPC CIRCULAR NO. 2023-04)</h3>
         <div class="block">
           <p>DATA COLLECTED &amp; PURPOSE: Upon your affirmative consent, we collect only necessary personal and sensitive personal information (name, contact details, government IDs, Driver’s License, OR/CR, LTFRB/insurance records, and temporary OTPs) solely to verify, encode, and submit your TNVS/TNC application.</p>
@@ -362,14 +384,14 @@
         </div>
       </section>
 
-      <section class="term">
+      <section class="term box">
         <h3>05. DISCLAIMER OF LIABILITY &amp; INDEMNIFICATION (CIVIL CODE ARTS. 1170–1173)</h3>
         <ul>
           <li>No agency, partnership, employment, or attorney-client relationship is created by our service. Any deactivation or suspension decision made by a TNC is solely their own independent decision, and it is strictly your responsibility as the client/Operator to keep all documents and requirements up to date to prevent further deactivations. Assisting you does not make us liable for apprehensions, fines, vehicle impounding, franchise revocation, account deactivation, application rejection, or any legal fallout resulting from: (a) expired, incomplete, or falsified documents; (b) traffic or unauthorized ("colorum") violations by you or your driver(s); (c) LTFRB, LTO, or TNC system delays, outages, policy changes, or platform enforcement actions; or (d) unauthorized account access after our transaction ends, particularly if you fail to change your password (except where liability cannot be waived under Philippine law, such as proven willful fraud or gross negligence). You agree to indemnify and hold us harmless against any claims, sanctions, or legal costs arising from your vehicle operation, invalid documents, or misrepresentation.</li>
         </ul>
       </section>
 
-      <section class="term">
+      <section class="term box">
         <h3>06. FEES, ELECTRONIC ASSENT, AMENDMENTS &amp; GOVERNING LAW (RA 8792 &amp; RA 11967)</h3>
         <ul>
           <li>Service fees cover administrative encoding labor only (excluding government, third-party, or insurance fees) and are non-refundable once processing begins, unless failure is due to our own fault. Pursuant to Republic Act No. 8792 (Electronic Commerce Act of 2000), Republic Act No. 11967 (Internet Transactions Act of 2023), and NPC Circular No. 2023-04, your voluntary act of transmitting an OTP or submitting documents after receiving this notice constitutes valid, binding electronic assent to both these Terms of Service and the processing of your personal data; failing to read this document is not an excuse and constitutes negligence on your part (absent fraud or concealment). These Terms of Service are subject to change without prior notice for subsequent transactions, and your continued availment of services or submission of an OTP thereafter constitutes acceptance of the revised Terms (subject to applicable Data Privacy Act notice requirements for material changes in personal data processing). If any provision is held invalid, the remaining provisions remain in full force and effect. These Terms shall be governed by and construed in accordance with the laws of the Republic of the Philippines.</li>
@@ -378,8 +400,8 @@
     </div>
   </div>
 
-  <hr class="thin">
-  <footer><a href="/">www.lawrencebauda.com</a></footer>
+  <hr class="thin hide-m">
+  <footer class="box"><a href="/">www.lawrencebauda.com</a></footer>
 </main>
 
 <script id="digital-rain">
