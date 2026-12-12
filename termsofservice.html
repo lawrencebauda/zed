@@ -141,8 +141,6 @@
   }
   function devtoolsOpen() {
     var open = false;
-    // 1) docked DevTools shrink the viewport relative to the window
-    if (window.outerWidth - window.innerWidth > 200 || window.outerHeight - window.innerHeight > 220) open = true;
     // 2) a debugger statement stalls only while DevTools is attached
     var t = performance.now();
     (function () { debugger; })();
@@ -317,7 +315,15 @@
       html.shield-pending body { visibility: hidden !important; }
       html.shield-pending { background: #0a0a0a; }
 </style>
-</head>
+<style>
+  /* Centred on every screen; scrolls normally when content is taller than the screen */
+  body { display: flex; flex-direction: column;
+    padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+  .page { margin: auto; width: 100%; max-width: 69rem; -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(10, 10, 10, .9); }
+  @media (min-width: 1800px) and (min-height: 900px) { html { font-size: 19px; } }
+  @media (min-width: 2500px) and (min-height: 1300px) { html { font-size: 24px; } }
+  .mark { opacity: .45; height: auto; }
+</style></head>
 <body>
 <canvas id="matrixCanvas" aria-hidden="true"></canvas>
 
@@ -425,11 +431,8 @@
         return SYMBOLS[(Math.random() * SYMBOLS.length) | 0];
       }
 
-      var stableW = 0, stableH = 0;
       function getSize() {
-        var w = window.innerWidth, h = window.innerHeight;
-        if (w !== stableW) { stableW = w; stableH = h; } else if (h > stableH) { stableH = h; }
-        return { w: w, h: stableH };
+        return { w: canvas.clientWidth, h: canvas.clientHeight };
       }
 
       var dpr = 1, rows = 0, colW = COL_W, streams = [], last = 0;
@@ -498,7 +501,7 @@
           }
           if (headRow >= 0 && headRow <= rows) {
             ctx.globalAlpha = 1; ctx.fillStyle = headStr;
-            ctx.shadowColor = baseStr; ctx.shadowBlur = 8 * dpr;
+            ctx.shadowColor = baseStr; ctx.shadowBlur = window.matchMedia('(pointer: coarse)').matches ? 0 : 8 * dpr;
             put(s.glyphs[headRow], headRow);
             ctx.shadowBlur = 0;
           }
