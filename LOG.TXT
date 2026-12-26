@@ -1,0 +1,414 @@
+[INFO] vise_core bootstrap started; version=1.0.1; root=C:\GAMES\Grand Theft Auto VI\VODKA
+[INFO] loaded config from 'vise.ini': tick_hz=60 game_tick=frame enable_plugin_watch=false poll_interval_ms=25 log_level=INFO enable_luau_watch=true enable_overlay=true overlay_defer_until_ready=true overlay_init_delay_ms=2000 frame_gen_compat=auto game_input_fallback=auto update_reminder=true profiles_dir='profiles' plugins_dir='plugins' scripts_dir='scripts'
+[INFO] loaded native map build='1.0.2.1' entries=6829 from 'natives.1.0.2.1.json'
+[INFO] loaded profile build='1.0.2.1' executable='game_scarlett_master.exe' image_size=184995840 coff_timestamp=0x6AF783D4 from '1.0.2.1.json'
+[INFO] native map catalog load complete: files=1, entries=6829
+[INFO] matched target image: build='1.0.2.1' executable='game_scarlett_master.exe' base=0x00007FFC547D0000 image_size=184995840 coff_timestamp=0x6AF783D4
+[INFO] game ui: archive factory hooks installed
+[INFO] plugin 'vise-textures.asi' started before the game
+[INFO] VISE::_SET_UPDATE_REMINDER ready
+[INFO] phone comms: notifications, sms, and calls registered
+[INFO] live native handler verification: verified=6829, skipped=0
+[INFO] profile code patterns searched 95 MiB of code (1 readable runs) in 584 ms
+[INFO] save blob installed (story saves carry the scripts' blobs)
+[INFO] VISE::_SHOW_HINT ready (the game's hint box; found by the profile's code patterns)
+[INFO] VISE::_SET_INTERACTION_PROMPT_TEXT ready (found by the profile's code patterns)
+[INFO] VISE::_SET_TEXT_LABEL and VISE::_CLEAR_TEXT_LABEL ready (found by the profile's code patterns), 1024 overrides, 256 KiB word store
+[INFO] VISE::_ADD_TEXT_MESSAGE ready (found by the profile's code patterns)
+[INFO] VISE::_LOAD_OUTFIT_COLLECTION ready (found by the profile's code patterns)
+[INFO] VISE::_REQUEST_MODEL_OUTFIT ready (found by the profile's code patterns)
+[INFO] VISE::_GET_OUTFIT_COLLECTION_ITEM ready (found by the profile's code patterns)
+[INFO] VISE::_CREATE_VEHICLE ready (found by the profile's code patterns)
+[INFO] VISE::_SET_TIMECYCLE_VAR_OVERRIDE, VISE::_CLEAR_TIMECYCLE_VAR_OVERRIDE and VISE::_GET_TIMECYCLE_VAR ready (found by the profile's code patterns)
+[INFO] the host redirects the title's TLS loads: its thread block is TLS slot 27
+[INFO] VISE::_CREATE_PED ready (PED::_CREATE_PED_OUTFIT)
+[INFO] VISE::_CREATE_OBJECT ready (OBJECT::CREATE_OBJECT_NO_OFFSET)
+[INFO] VISE::_GIVE_ITEM_TO_PED ready (WEAPON::_GIVE_WEAPON_TO_PED_WITH_OPTIONS)
+[INFO] VISE::_CREATE_*_TRACKED / _CREATE_RESULT / _CREATE_RELEASE ready
+[INFO] VISE::_*_VEHICLE_PART_PARAM* / _GET_VEHICLE_PART_* / _GET_VEHICLE_PARAM_* ready
+[INFO] VISE::_*_VEHICLE_HANDLING* / _GET_VEHICLE_MOD_KIT_* ready
+[INFO] VISE::_*_VEHICLE_PLATE_TEXT / _GET_PAINT_* / _GET_VEHICLE_PRESET_* / _GET_VEHICLE_LIGHT_GROUP_* ready
+[INFO] VISE::_POOL_GET_CAPACITY / _POOL_GET_COUNT / _POOL_SNAPSHOT* / _POOL_FIND_NEAREST / _POOL_COUNT_IN_RADIUS ready
+[INFO] VISE::_WEATHER_* / _WIND_*_DIRECTION_OVERRIDE / _CLOCK_*_MS_PER_MINUTE ready
+[INFO] VISE::_LAW_GET_PED_STATE / _LAW_GET_PED_FLAGS / _LAW_SET_PED_FLAG / _LAW_GET_MAX_WANTED / _LAW_GET_THREAT_STATE / _LAW_GET_PED_INCIDENT_ID ready
+[INFO] VISE::_DOOR_GET_COUNT / _DOOR_SNAPSHOT* / _DOOR_GET_INFO / _DOOR_GET_POS / _DOOR_FIND_NEAREST ready
+[INFO] shop catalog: 1.0.2.1 prologues verified
+[INFO] item catalog: watching 1.0.2.1 wheel singletons
+[INFO] weapon catalog: watching 1.0.2.1 weapon and weaponspec singletons
+[INFO] VISE::_PED_BONE_* pose natives ready
+[INFO] VISE::_WEAPON_INFO_* natives ready
+[INFO] VISE::_SHOW_OBJECTIVE and VISE::_CLEAR_OBJECTIVE ready (found by the profile's code patterns)
+[INFO] VISE::_START_GPS_ROUTE ready
+[INFO] VISE::_START_GPS_ROUTE_TO_BLIP ready
+[INFO] VISE::_SET_ENTITY_CAN_BREAK ready
+[INFO] VISE::_ADD_CASH ready
+[INFO] VISE::_GET_BANK_BALANCE ready
+[INFO] VISE::_LX_BANK ready
+[INFO] VISE::_BANK_CREDIT ready
+[INFO] VISE::_BANK_ROOM ready
+[INFO] VISE::_BANK_DEBIT ready
+[INFO] VISE::_SHOW_SUBTITLE and VISE::_CLEAR_SUBTITLE ready (1.0.2.1 SubtitleData verified)
+[INFO] VISE::_SOCIAL_* ready (catalog matched, feed writer unverified)
+[INFO] VISE::_WARDROBE_ITEM_COUNT / _GET_ITEM / _HAS_ITEM / _ADD_ITEM ready
+[INFO] VISE::_ITEM_INFO_ADD / _WARDROBE_GRANT / _WARDROBE_SLOT_OF / _ITEM_SET_ADD_LIKE / _ITEM_SET_ADD_SECTION / _TEXT_SET / _ITEM_SET_NAME ready
+[INFO] VISE::_ITEM_COST_SET / _ITEM_COST_CLEAR / _STORE_ITEM_ADD / _ITEM_SET_ADD_TO_NODE / _STORE_ITEM_INFO ready
+[INFO] VISE::_STORE_RACKS_WATCH / _STORE_COUNTER_OPEN ready
+[INFO] live native discovery complete: named=6829, pdata_total=6820, total_registered=6988
+[INFO] game ui: text lookup hook installed
+[INFO] game ui: alert button hook installed
+[INFO] game ui pages: ready (text and button hooks installed)
+[INFO] game ui pause rows: ready (four detours installed)
+[INFO] game ui pause rows: ready
+[INFO] game ui settings rows: ready (two detours installed)
+[INFO] game ui settings rows: ready
+[INFO] game ui: picture asset override and image gates installed
+[INFO] game ui picture override: ready
+[INFO] game ui: radio station parser hook installed
+[INFO] game ui radio: ready
+[INFO] game ui: phone home and grid hooks installed
+[INFO] game ui: phone flow hook installed
+[INFO] game ui: phone item source hook installed
+[INFO] game ui phone: ready
+[INFO] game ui phone: page turns keep the column (focus pick hook installed)
+[INFO] game ui: map style search and style set test hooks installed
+[INFO] game ui map styles: ready
+[INFO] game ui: map sprite hooks installed (lookup=1 list=1 sizing=1)
+[INFO] game ui map sprites: ready
+[INFO] game ui: map filter row hooks installed (colour=1)
+[INFO] game ui address table: hud verified=15 missing=0; pause verified=7 of 7; settings verified=7 of 7 (no game call is made until every required byte matches); ready=yes
+[INFO] native registry attached to core (count=6988)
+[INFO] script ticks wait for a game script with a resource container (check at 0x00007FFC55224D90, rva=0x00A54D90, found by the profile's code pattern)
+[INFO] script-thread inline hook installed at 0x00007FFC585B2550 (rva=0x03DE2550, patch_len=19)
+[INFO] VISE::_IS_MISSION_ACTIVE ready
+[INFO] VISE::_FLOW_RUN ready
+[INFO] VISE::_FLOW_STATUS ready
+[INFO] VISE::_STORY_SAVE_WRITE_COUNT ready
+[INFO] VISE::_FLOW_IS_RUNNING ready
+[INFO] VISE::_FLOW_ACTIVE_COUNT ready
+[INFO] VISE::_FLOW_ACTIVE_NODE ready
+[INFO] VISE::_FLOW_REFRESH ready
+[INFO] VISE::_FLOW_PASS_NODE ready
+[INFO] game ui map rows: ready
+[INFO] game ui surfaces: hud=ready (types 0,1,3,4,6,7,8,11,12; verified 15 of 15); prompt=ready (verified 2 of 2); groups=prompts; pictures=ready (verified 10 of 10, override=ready); text=ready; pages=ready (verified 6 of 6); radio=ready (verified 2 of 2); phone=ready (verified 14 of 14); phone_app_events=ready; phone_contacts=ready; phone_call_screen=ready; phone_grid_v1=ready; map=ready (verified 24 of 24); map_sprites=ready (verified 17 of 17); map_rows=ready (verified 24 of 24); pause/settings=ready
+[INFO] [ViceHook] blocking polled keyboard input from the runner
+[INFO] attached ViceHook compatibility bridge from 'C:\GAMES\Grand Theft Auto VI\VODKA\ViceHook.dll'
+[INFO] [ViceHook] WardrobeStudio: vest: vests stay on (save change in)
+[INFO] [ViceHook] WardrobeStudio: eye looks: waiting for the game's table
+[INFO] [ViceHook] WardrobeStudio: vest: respawn watch on
+[INFO] [ViceHook] WardrobeStudio: vest: 0 armour takes the vest off: stopped in the game's code
+[INFO] bhm-alarm-guard: vault alarm hook active
+[INFO] custom-radio: session started
+[INFO] custom-radio: Spotify levels (call 15, dialogue 25, cutscene 20)
+[INFO] custom-radio: parked Spotify early fade, range 35.0 m, outside 70%
+[INFO] native radio: on (Custom is a station of its own: own track, song and decoder); 90 native stations
+[INFO] custom-radio: game audio requested 1, attached 1, auto car 0, tap count 2
+[INFO] world mix: any genre: about 10% of the stations picked for cars and 10% for places become Custom (world_genre=any; fixed stations stay)
+[INFO] world mix: Custom: about 10.00% of the picks for cars and 10.00% for places
+[INFO] custom-radio: TIDAL is not installed; its source stays hidden
+[INFO] custom-radio: 0 music files, mode=wheel, data folder C:\GAMES\Grand Theft Auto VI\VODKA\plugins\gta6-custom-radio
+[INFO] custom-radio: Custom starts on its last source: Spotify
+[INFO] level: songs evened out to -12 LUFS (track gain first, at most +12 dB)
+[INFO] stations: separate_stations=0: Custom holds all your sources (as always); stations\ folders are not on the wheel
+[INFO] radiovol: hooked the audio variable setter at game+5320C60 (radio volume on variable C63CEFF9)
+[INFO] radios: watching the game's radio objects (hook at game+4BF73E0)
+[INFO] custom-radio: remembered: last choice another station
+[INFO] logo: using bundled CUSTOM artwork as Custom's logo
+[INFO] text: hooked dictionary lookup at game+4FFE10; Custom label F60CF1EA
+[INFO] native radio: VISE 0.9 or newer; using the radio's own pause row
+[INFO] controller: no PlayStation controller found yet (keeps looking)
+[INFO] native radio: sharing pause commands with VISE (verified UI handler)
+[INFO] native radio: registered Settings callbacks, 107 rows
+[INFO] custom-radio: ready. Pick Custom on the radio wheel in a vehicle.
+[INFO] vise-menu: loaded profile settings & 0 bookmark(s)
+[INFO] vise-menu loaded (live D3D11 overlay active; press Insert or F4)
+[INFO] [vise-mnk] standby: vodka.exe provides native mouse and keyboard (vodka). Set enabled=1 or force_enable=1 in vise-mnk.ini to opt in.
+[INFO] [vise-mnk] registered submenu inside vise-menu Extensions
+[INFO] [vise-vfs] initial scan: 270 loose override(s) across 3 mount(s) [fonts:/, kerosene:/, rpf:/] (516401 KB)
+[INFO] [vise-vfs] patch scan: 0 file(s), 0 target(s), 0 conflict(s), 0 binary-skip(s)
+[INFO] [vise-vfs] initial stream scan: 0 stream asset(s) (0 KB, ignored=1)
+[INFO] [vise-vfs] startup_ms=120 tick=0 device check installed: hooked rage::fiDevice::GetDevice (RVA 0x00968480 -> body 0x00968490)
+[INFO] [vise-vfs] hooked rage::fiDevice::GetDevice (RVA 0x00968480 -> body 0x00968490)
+[INFO] [vise-vfs] standby: 0 stream assets (RawStreamer hook stays unpatched until Rescan)
+[INFO] [vise-vfs] registered submenu inside vise-menu Extensions
+[INFO] loaded plugin 'bhm-alarm-guard.asi'
+[INFO] loaded plugin 'gta6-custom-radio.asi'
+[INFO] loaded plugin 'vise-luau.asi'
+[INFO] loaded plugin 'vise-menu.asi'
+[INFO] loaded plugin 'vise-mnk.asi'
+[INFO] loaded plugin 'vise-textures.asi'
+[INFO] loaded plugin 'vise-vfs.asi'
+[INFO] loaded plain ASI 'GTA4Rules.asi' (no vise_plugin_init, so VISE keeps it loaded but does not call it)
+[INFO] loaded plain ASI 'WardrobeStudio.asi' (no vise_plugin_init, so VISE keeps it loaded but does not call it)
+[INFO] loaded plain ASI 'WorldOutfits.asi' (no vise_plugin_init, so VISE keeps it loaded but does not call it)
+[INFO] plugin directory load complete: loaded=7, failed=0, plain=3
+[INFO] Luau game UI bridge bound (available=yes)
+[INFO] Luau spawn interception bridge bound
+[INFO] Luau anim pose FK bridge bound (ready=yes)
+[INFO] Luau shop catalog bridge bound (ready=yes)
+[INFO] Luau item catalog bridge bound (ready=no)
+[INFO] Luau weapon catalog bridge bound (ready=no)
+[INFO] luau directory watch active: 'C:\GAMES\Grand Theft Auto VI\VODKA\scripts'
+[INFO] Frame generation stack detected while in-process overlay consumers are active; keeping DX12 overlay enabled (set frame_gen_compat = safe in vise.ini to prioritize DLSS/FSR Frame Generation over in-process overlays)
+[INFO] Luau custom UI/HUD bridge bound to DX12 ImGui overlay
+[INFO] DX12 overlay probe deferred until the first script tick plus 2000 ms (avoids the NVIDIA boot shader-compile deadlock)
+[WARN] game ui atlas: read gfxfontlib_efigs.gfx by its place in scaleform_fontlib.rpf (0: 5377451 GFX, 1: 5376191 GFX, 2: 926563 GFX, 3: 5391677 GFX, 4: 6605786 GFX, 5: 1867821 GFX)
+[WARN] game ui atlas: read input_icons.gfx by its place in scaleform_platform_xbsx.rpf (0: refused, 1: refused, 2: refused, 3: 28148 GFX, 4: 777092 GFX, 5: 824949 GFX, 6: 314641 GFX)
+[INFO] save blob: SARC0015 read by the title (read_async, caller +0x55DF989): 0 of ours, new generation
+[INFO] [ViceHook] WardrobeStudio: eye looks: 54 of ours behind the game's 130, the engine has 184
+[INFO] save blob: SARC0015 read by the title (read_async, caller +0x55DF989): 0 of ours, same load
+[WARN] [ViceHook] slow tick (us) extended 97065 raster 5279 focus/scripts 228 keyboard 0 pad 0 flow/HUD 3
+[WARN] game ui picture: loaded 'C:\GAMES\Grand Theft Auto VI\VODKA\scripts\gta6-custom-radio-logo\logo.jpg' as 'gta6cr_logo' 256x256 key=0x42AC288AB66BC91B
+[WARN] game ui picture: decoded first=#43145CFF checksum=0x6D498ACE (262144 bytes)
+[INFO] [vise-menu] live tick active: ped=(0xC6C5F92DFBF60F87,0x200016B3038D1) pos=(-1739.3,-507.6,4.7) clock=09:32 base=0x7FFC547D0000 weathers=168
+[INFO] [vise-textures] vise-textures 0.1.0 loaded (GTA VI 1.0.2.1 / VISE)
+[INFO] [vise-textures] textures folder: C:\GAMES\Grand Theft Auto VI\VODKA\mods\textures (0 .dgtex file(s))
+[INFO] [vise-textures] standby: no .dgtex texture files in mods/textures or packages (nothing hooked)
+[INFO] [ViceHook] [Kerosene] vicehook: ViceHook 0.34.0, 101 of 121 calls found; missing, though this version should have them: vehicleSirenTraffic, pedBody, pedBodySet, pedWorn, pedWornRemove, pedsDressed, pedWornKeys, pedWornEquip, pedAmmo, pedAmmoSet, weaponStatGet, weaponStatSet, weaponStatClear, catalogGet, catalogGetError, thumbGet, thumbGetError, textureReplace, textureSwapAdd, textureSwapRemove; can't work in this game version: hudObjectiveGet, hudHintClear, hudNotice, hudNoticeClear, hookInstall, gameFieldInfo, gameFieldGet, gameFieldSet, shopItemAdd, shopItemRemove, shopItems
+[INFO] [ViceHook] [Kerosene] remember: on, 15 option(s) in settings.ini
+[INFO] [ViceHook] [Kerosene] drivetrain: ready, enabled=0 automatic=1 fast=0 hold=1 launch=0
+[INFO] [ViceHook] [Kerosene] C:\GAMES\Grand Theft Auto VI\VODKA\mods\Kerosene\vehicles.txt: 361 models in 17 categories
+[INFO] [ViceHook] [Kerosene] C:\GAMES\Grand Theft Auto VI\VODKA\mods\Kerosene\peds.txt: 2540 models in 39 categories
+[INFO] [ViceHook] [Kerosene] bookmarks: 0 loaded
+[INFO] [ViceHook] [Kerosene] locations: 1414 loaded, 5 regions, 12 categories, 0 checked in game, 7 at surveyed doors
+[INFO] [ViceHook] [Kerosene] firstperson: bound (image 7FFC547D0000)
+[INFO] [ViceHook] [Kerosene] wallet: bound (image 7FFC547D0000)
+[INFO] [ViceHook] [Kerosene] favorites: 1 rows and pages, 0 things
+[INFO] [ViceHook] [Kerosene] v0.15.0-alpha ready (game 1794606036, ViceHook 002200, Vodka): End opens the menu
+[INFO] [ViceHook] [Kerosene] game image: 0B06D000 bytes (the Xbox file has 0B06D000)
+[INFO] [ViceHook] [Kerosene] pads: Xbox pads (and Steam Input / DS4Windows) through ViceHook, and the layer's SDL3 pads through ViceHook; PlayStation (DualShock 4, DualSense, Edge) and Switch Pro pads read by Kerosene itself (HID, USB and Bluetooth, read only)
+[INFO] [ViceHook] [Kerosene] keyboard: the game's own keyboard input (GameInput) leaves out the keys Kerosene keeps from it
+[INFO] [ViceHook] [Kerosene] pads: the game's own pad input (GameInput): 1 reading table(s) hooked; keeps the d-pad, A and B from the game while the menu is open, for every pad and every way the layer reads it; W and S as the throttle and brake in the driver's seat when the layer leaves them out
+[INFO] [ViceHook] [Kerosene] keyboard: with the menu open only its keys (arrows, numpad, Enter, Backspace, End) are kept from the game, WASD and the rest still reach it: 10 keyboard import(s) of vodka.exe
+[INFO] [ViceHook] [Kerosene] pads: the layer's XInput (3 import(s)) passes through, ready to show a pad it doesn't read as an Xbox pad
+[INFO] [ViceHook] [Kerosene] pads: the layer loaded SDL3.dll, which reads DualShock 4, DualSense and Switch Pro pads. It reads these itself, so Kerosene never shows them to it as an Xbox pad: DualShock 4, DualSense, Switch Pro controller
+[INFO] [ViceHook] [Kerosene] model check calibrated for vehicles
+[INFO] [ViceHook] [Kerosene] world list: 1 people, read in 4.3 ms (again after 0.43 s)
+[INFO] [ViceHook] [Kerosene] bodyshape: bound (image 7FFC547D0000)
+[INFO] [ViceHook] [Kerosene] addons: the game's events from Kerosene's own watch; ViceHook's event bus: events out, and in (missions, plugins and Lua mods) while an addon asks
+[INFO] [ViceHook] WardrobeStudio: the pages open at the studio spot
+[INFO] [ViceHook] WardrobeStudio: store: 1 studio spots (Default selected)
+[INFO] [ViceHook] WardrobeStudio: studio room: no WardrobeStudio_studio.txt beside the plugin: the plain white room
+[INFO] [ViceHook] WardrobeStudio: autoadd: no WardrobeStudio_added.txt: nothing to add
+[INFO] [ViceHook] WardrobeStudio: Wardrobe Studio 2.3.0 ready on game build 1794606036 (ViceHook 0x002200, UiKit 1.1.4)
+[INFO] [ViceHook] WardrobeStudio: owned index: 3 of 3 searches hooked, on
+[INFO] [ViceHook] WardrobeStudio: pause entry: UI value ScriptDatastoreRoot.WardrobeStudio.WardrobeAvailable made (container D49514A9, value A3D0C8B7)
+[INFO] [ViceHook] WardrobeStudio: vest: respawn takes armour off: turned off in the script
+[INFO] [ViceHook] WardrobeStudio: vest: new player character (Other)
+[INFO] [ViceHook] WardrobeStudio: saved outfits: kept: on
+[INFO] [ViceHook] WardrobeStudio: owned outfits with a vest: can be worn: on
+[INFO] [ViceHook] WardrobeStudio: store: an owned vest that is not worn can be put on: on
+[INFO] [ViceHook] WardrobeStudio: wardrobe camera: a list without a setting keeps the last one: on
+[INFO] [ViceHook] WardrobeStudio: an outfit with no pieces: can be put on: on
+[INFO] [ViceHook] WardrobeStudio: bags: shown on the wardrobe page: on
+[INFO] [ViceHook] WardrobeStudio: take off: any worn piece: on
+[INFO] [ViceHook] WardrobeStudio: mannequin heads: can be worn: on
+[INFO] [ViceHook] WardrobeStudio: helmets: stay on indoors: on
+[INFO] [ViceHook] WardrobeStudio: worn pieces for the page: the chosen wear style is handed on: on
+[INFO] [ViceHook] WardrobeStudio: wardrobe camera: thigh view for leg holsters: on
+[INFO] [ViceHook] WardrobeStudio: salon: body hair is shown without clothes: on
+[INFO] [ViceHook] WardrobeStudio: salons: body hair can be bought: on
+[INFO] [ViceHook] WardrobeStudio: real salon: body and leg hair are shown in underwear at the chair: on
+[INFO] [ViceHook] WardrobeStudio: ring camera: on, 137 rings on the left hand
+[INFO] [ViceHook] WardrobeStudio: body: on: the body does not show through mannequin, ghost and tail pieces
+[INFO] [ViceHook] WardrobeStudio: no filler: the wardrobe adds no clothes by itself: on
+[INFO] [ViceHook] WardrobeStudio: no filler: the game adds no clothes to Jason and Lucia by itself: on
+[WARN] perf hitch: severe 116179us top vise-compat-vicehook 102600us
+[INFO] overlay: game picture 3840x2160, game window 2560x1440
+[INFO] logo: Custom's logo comes from VISE's pictures
+[INFO] song: entity station lookup found; song lines follow each radio's station exactly
+[INFO] song: hooked the radio song / artist text natives at game+4C0BBD0 / game+4C0BD00 (answer only for Custom)
+[INFO] meta: hooked audio metadata lookup at game+4E7E0F0 (answers only for Custom)
+[INFO] world mix: the game's station list picker answers the mod's own station lists (tuning by name)
+[INFO] text: template +00: 00007ffc5acd1a20 0000000ec3562c72
+[INFO] text: template +10: 00007ffc5acd1a20 0000000ec3562c8d
+[INFO] text: template +20: 00007ffc5acd1a20 0000000ec3562c97
+[INFO] text: template +30: 00007ffc5acd1a20 0000000ec3562dac
+[INFO] text: template text at +08 (UTF-8): "Thrillbilly Mud Club Radio"
+[INFO] text: Custom label F60CF1EA now reads "SPOTIFY"
+[INFO] custom-radio: Custom text label check: exists
+[INFO] wheel: obj d0c89a190 count 141 wheel 22
+[INFO] wheel: tpl +000: 10a02a300d000000 0e00000000000000 2000000004000000 30a02a300d000000
+[INFO] wheel: tpl +020: f06e807f0e000000 b055827f0e000000 500a867f0e000000 4032867f0e000000
+[INFO] wheel: tpl +040: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +060: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +080: 202000000d000000 0000000000000000 0000000000000000 0100000000000000
+[INFO] wheel: tpl +0A0: 527a13ae00000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +0C0: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +0E0: 0000000000000000 0000000000000000 902000000d000000 0000000000000000
+[INFO] wheel: tpl +100: 0000000000000000 0100000000000000 e62dda4400000000 0000000000000000
+[INFO] wheel: tpl +120: 0a0000000a000000 0000000000000000 a52c9c1d2faeb08d d9d0f926ecc836b9
+[INFO] wheel: tpl +140: 963e8f47efc836b9 b877ef9dbd77ef9d 5db17bc91daf0941 00000000ffffffff
+[INFO] wheel: tpl +160: 7f00000000000000 0000000000000000 00000000e8030000 0000000000000000
+[INFO] wheel: tpl +180: 0000000000000000 0100000000000000 a8a12a300d000000 0000000000000000
+[INFO] wheel: tpl +1A0: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +1C0: 2400000000000000 0000000000000000 702100000d000000 0000000000000000
+[INFO] wheel: tpl +1E0: 0000000000000000 0100000000000000 0b816f7100000000 0000000000000000
+[INFO] wheel: tpl +200: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +220: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +240: e02100000d000000 0000000000000000 0000000000000000 ffffffff00000000
+[INFO] wheel: tpl +260: 0100000000000000 80a22a300d000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +280: 0000000000000000 0000000000000000 0000000000000000 2400000000000000
+[INFO] wheel: tpl +2A0: 0000000000000000 0000000000000000 502200000d000000 0000000000000000
+[INFO] wheel: tpl +2C0: 0000000000000000 0100000000000000 a9de3ea000000000 0000000000000000
+[INFO] wheel: tpl +2E0: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +300: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +320: c02200000d000000 0000000000000000 ffffffff00000000 0000000000000000
+[INFO] wheel: tpl +340: 7f00000000000000 7f00000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +360: d0bacc0d0d000000 0000000000000000 0000000000000000 44f4cc0d0d000000
+[INFO] wheel: tpl +380: c86bcb0d0d000000 0000000000000000 0000000000000000 18e689fa3742d93f
+[INFO] wheel: tpl +3A0: 000000000000f0bf 0000000000000000 0000000000000000 009908300d000000
+[INFO] wheel: tpl +3C0: 0b00000000000000 0700000000000001 105675300d000000 1d00000000000000
+[INFO] wheel: tpl +3E0: 1300000000000001 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +400: 000000000d000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +420: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +440: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +460: 0000000000000000 0000000000000000 000000000d000000 0000000000000000
+[INFO] wheel: tpl +480: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +4A0: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +4C0: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +4E0: 000000000d000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +500: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +520: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +540: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +560: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +580: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +5A0: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +5C0: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +5E0: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +600: 0000000007000000 0000000000000000 0700000000000000 21ad4365ffffffff
+[INFO] wheel: tpl +620: 000000002deebd43 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +640: 20bcbe4c0000803f ffffffff00000100 0000000100000000 0000000000000000
+[INFO] wheel: tpl +660: 70a62a3060060000 7006000000000104 80a62a300d000000 1100000000000000
+[INFO] wheel: long show: Custom plays station 914C61B6's track list (11 entries)
+[INFO] wheel: tpl-asset +000: 1002a0aaaa000000 352808f2d0070000 000000007a222000 b0282000b1282000
+[INFO] wheel: tpl-asset +020: 7f28200042282000 43282000ffffffff db27200000000000 0600000007000000
+[INFO] wheel: tpl-asset +040: b2282000ffffffff 04000000b3282000 ffffffff04000000 b4282000ffffffff
+[INFO] wheel: tpl-asset +060: 00000000b5282000 ffffffff00000000 b6282000ffffffff 00000000b7282000
+[INFO] wheel: clone 0000029449280000 (F60CF1EA) from template d302aa010 (4 self-pointers rebased, asset 224 bytes)
+[INFO] world mix: Custom has no genre of its own (world_genre=any): world_share decides how often
+[INFO] wheel: Custom added to the wheel at slot 22 (wheel now 23, total 142)
+[INFO] wheel: obj +000: 0000000017000000 0000000000000000 0000000000000000 01000101dd6035ca
+[INFO] wheel: obj +020: 30607b300d000000 00000000ad6e1666 80737b300d000000 01000000eaaa3707
+[INFO] wheel: ui table d30703680 count 24 capacity 24
+[INFO] wheel: ui table moved to 0000029449290000 with a F60CF1EA record (label F60CF1EA) ok
+[INFO] spotify: follow car radio power OFF (parked fade)
+[INFO] custom-radio: on foot, no car radio to restore; the restore wait is over
+[INFO] radio HUD: for VISE's overlay: body font ready, heading font ready, 41 button pictures
+[INFO] game-sound: Custom set to songs only (no ads or talk segments)
+[INFO] radiovol: game volume sliders 10 10 10 10 10 0
+[INFO] radio HUD: overlay windows bar=1 controls=1 note=1 track=1 lyric=1
+[INFO] radio HUD: renderer=window
+[INFO] native radio: Custom gets its own shuffle bag (18 slots)
+[INFO] [bhm] controller: connected=false backend=none type=none name=nil
+[INFO] [bhm] Bank Heist Mod v1.0.6 loaded (public build). 8 vault(s).
+[WARN] game ui atlas: the font file was read when the game opened its archive at start-up
+[WARN] game ui picture: loaded 'C:\GAMES\Grand Theft Auto VI\VODKA\scripts\lib\ui_kit_atlas.png' as 'vise_ui_kit_atlas' 2048x1024 key=0xBBA10EB7CA441936
+[WARN] game ui picture: decoded first=#FFFFFFFF checksum=0xA076A642 (8388608 bytes)
+[INFO] ui_kit: sprite native by name: 0x9F47B86CD5A28148; calling it by hash 0x9F47B86CD5A28148
+[INFO] ui_kit: atlas lib/ui_kit_atlas.png loaded as 0xBBA10EB7CA441936, in its dictionary: true
+[INFO] ui_kit: drawing with game (game sprites)
+[INFO] [bhm] bank: wanted nil -> 0, witness=false, report=false, score=0, alarm armed
+[INFO] open_access: V1 loaded (733 places, 1745 interiors; on: weapons=true doors=false places=true). VISE menu > Extensions > Open Access
+[INFO] [ViceHook] [Kerosene] workshop: the saved catalog: 37 item(s), sequence 1798321593
+[INFO] native radio: Custom gets its own track table
+[INFO] script-thread bridge locked onto rich scrProgram=0x0000000EE0E00000 (script_hash=0x5B5EEFFE, ped_task=true, obj_task=true, veh_task=true, ranges=2)
+[INFO] [bhm] new player ped (save loaded or character switched): resetting the mod's session state
+[INFO] [ViceHook] WardrobeStudio: vest: new player character (Lucia)
+[INFO] [bhm] door ray flags=-1: status=2 hit=1 at (-1739.15, -492.64, 5.15) entity_valid=false
+[INFO] [bhm] door ray: raw entity bytes 00000000000000000000000000000000  raw hit 0100000000000000
+[INFO] [ViceHook] WardrobeStudio: payouts: 1485 modifiers were linked more than once, now once (2388 awards, 1332 lists, left over 0)
+[INFO] [ViceHook] WardrobeStudio: vest: home takes armour off: rule suspended (id 161952898)
+[INFO] [ViceHook] WardrobeStudio: vest: worn AA9DECEF (1 owned), armour 145 (before 0), stored 0, interior 0, outfit 9D26590D
+[INFO] [ViceHook] [Kerosene] model check calibrated for peds
+[INFO] [bhm] controller: connected=true backend=gameinput type=generic name=GameInput Controller
+[INFO] open_access: places: cleared the unavailable flag on 733 places (0 calls failed); repeats every 20 s
+[INFO] [ViceHook] WardrobeStudio: take off: several pieces in one slot: on
+[INFO] [ViceHook] WardrobeStudio: autoadd: wardrobe item: at slot 4 ok 0000000080000000 2A29468757AA9636, by item lookup 0000000080000000 2A29468757AA9636 (same)
+[INFO] [ViceHook] WardrobeStudio: no filler: footwear on the body: 92D3D2BD
+[WARN] game ui atlas: built 2048x1024 from the game's files: 8 fonts, 976 glyphs, 39 icons, 15 shapes in 1100 ms
+[INFO] ui_kit: text and buttons now in the game's own font and icons (0x600655CEC00C9C6C)
+[INFO] radios: radio object 000200476B3038D6: off (station 00000000)
+[INFO] radios: radio object 000200996B3038D6: off (station 00000000)
+[INFO] DX12 ImGui overlay installed (Insert toggle yielded to vise-menu.asi)
+[INFO] radio HUD: VISE overlay bound (HUD callback)
+[INFO] radio HUD: renderer=VISE
+[INFO] bar: watching the swap chain's size (VISE's overlay draws in it)
+[INFO] [ViceHook] [Kerosene] weapons: 130 of 130 catalog weapons are weapons in this build, 130 unique variants
+[INFO] radios: radio object 000202AF6B3038D8: off (station 00000000)
+[INFO] native radio: no script ticks while paused (VISE 0.6); the settings page runs from the overlay's frames
+[INFO] [ViceHook] [Kerosene] remember: player.God Mode = 1
+[INFO] [ViceHook] [Kerosene] remember: Cash & Bank.Cash Amount = 2|$5,000
+[INFO] [ViceHook] [Kerosene] remember: Cash & Bank.BuckMe Amount = 1|$5,000
+[INFO] [ViceHook] [Kerosene] remember: vehicle_mods.Paint Colour = 11|Graphite
+[INFO] [ViceHook] [Kerosene] remember: vehicle_mods.Primary Red = 48
+[INFO] [ViceHook] [Kerosene] remember: vehicle_mods.Primary Green = 52
+[INFO] [ViceHook] [Kerosene] remember: vehicle_mods.Primary Blue = 58
+[INFO] [ViceHook] [Kerosene] remember: vehicle_mods.Secondary Red = 0
+[INFO] [ViceHook] [Kerosene] remember: vehicle_mods.Secondary Green = 0
+[INFO] [ViceHook] [Kerosene] remember: vehicle_mods.Secondary Blue = 0
+[INFO] [ViceHook] [Kerosene] remember: vehicle_spawner.Spawn Limit = 2
+[INFO] [ViceHook] [Kerosene] remember: npc_inspector.Scan Radius = 5
+[INFO] [ViceHook] [Kerosene] remember: npc_inspector.Weapon Set = 2|Heavy
+[INFO] [ViceHook] [Kerosene] remember: item_spawner.Missing Only = 1
+[INFO] [ViceHook] [Kerosene] remember: 14 option(s) restored
+[INFO] [ViceHook] [Kerosene] Restored 14 options from last time (Settings > Remember Options)
+[INFO] [ViceHook] [Kerosene] input: key messages of window 00000000005A11F2 seen by Kerosene (the menu's quick taps; kept from the game and other mods only while typing), in front of vise_core.dll's
+[INFO] [ViceHook] [Kerosene] updates: the latest release is v0.15.0-alpha (from git.kerosene.gg), this is v0.15.0-alpha: up to date
+[INFO] [ViceHook] overlay: ready on DX12 HUD for 00000000005A11F2 (no separate ViceHookOverlay window)
+[INFO] script ticks: 419 in the last 10 s (41.9 Hz, every game frame); 650 game script contexts passed over (no resource container)
+[INFO] [ViceHook] [Kerosene] workshop: catalog 1798322217: 37 item(s)
+[INFO] [ViceHook] [Kerosene] failsafe: Lucia's restore point unchanged: 51 pieces (head, body ok)
+[INFO] ui_kit: last 600 ticks: 6 game frames without a tick, most pieces in a frame 0, dropped at most 0
+[INFO] radios: a radio object is gone
+[INFO] [ViceHook] [Kerosene] camera rotations are radians
+[INFO] [ViceHook] [Kerosene] Noclip on
+[INFO] [ViceHook] [Kerosene] noclip: moving: wanted -1728.0 -436.7 3.2, now at -1728.0 -436.7 4.2 (was -1728.0 -436.7 3.2)
+[INFO] native radio: Custom's track starts (sound 002FFE96)
+[INFO] native radio: Custom's track starts (sound 002FFE96)
+[INFO] native radio: Custom's track starts (sound 002FFE96)
+[INFO] native radio: Custom's track starts (sound 002FFE96)
+[INFO] native radio: Custom's voice plays your music (song FF7E, buffer 0)
+[INFO] native radio: Custom's voice playing
+[INFO] native radio: a voice of station buffer 0 has waited 2 s for music (0.00 s ready)
+[INFO] [ViceHook] WardrobeStudio: vest: worn AA9DECEF (1 owned), armour 145 (before 145), stored 0, interior 241409, outfit 9D26590D
+[INFO] script ticks: 555 in the last 10 s (55.5 Hz, every game frame); 406 game script contexts passed over (no resource container)
+[INFO] [ViceHook] [Kerosene] Noclip off
+[INFO] [ViceHook] [Kerosene] noclip: camera: 179 frames at 57.6 fps, the longest 41 ms; uneven by 2.41 ms a frame, the camera's steps by 0.88 ms; on screen not measured; mouse: the game's own camera; smoothing 30%
+[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 0, dropped at most 0
+[INFO] [ViceHook] WardrobeStudio: real room: the game has the studio (ws_studio_gfa): interior 654081, found by its place, at -4600.00 5100.00 20.00
+[INFO] radios: a radio object is gone
+[INFO] script ticks: 601 in the last 10 s (60.1 Hz, every game frame); 0 game script contexts passed over (no resource container)
+[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 0, dropped at most 0
+[INFO] script ticks: 601 in the last 10 s (60.1 Hz, every game frame); 0 game script contexts passed over (no resource container)
+[INFO] native radio: 0 s of music played; music in 0.0/s, taken 0.0/s (+0.000%); cushion 0.00 s, rebuilt 0, waiting pumps 4709; lowest game buffer 0 bytes, short pumps 0, cushion used 0
+[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 0, dropped at most 0
+[INFO] script ticks: 600 in the last 10 s (60.0 Hz, every game frame); 0 game script contexts passed over (no resource container)
+[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 0, dropped at most 0
+[INFO] [bhm] security PC: weapon put away
+[INFO] [bhm] security PC: started stand_cellphone_payterminal scenario
+[WARN] game ui picture: loaded 'C:\GAMES\Grand Theft Auto VI\VODKA\scripts\bhm_images\ring_fill.png' as 'bhm_ring_fill' 2048x2048 key=0xD866E173FE0F675F
+[WARN] game ui picture: decoded first=#FFFFFF00 checksum=0xD3690646 (16777216 bytes)
+[WARN] game ui picture: loaded 'C:\GAMES\Grand Theft Auto VI\VODKA\scripts\bhm_images\ring_zone.png' as 'bhm_ring_zone' 2048x2048 key=0x92662282B2AAD2B3
+[WARN] game ui picture: decoded first=#FFFFFF00 checksum=0x50C1C037 (16777216 bytes)
+[WARN] game ui picture: loaded 'C:\GAMES\Grand Theft Auto VI\VODKA\scripts\bhm_images\drill.png' as 'bhm_ring_drill' 256x256 key=0x7DC2487226E079B8
+[WARN] game ui picture: decoded first=#00000000 checksum=0xDBF39F42 (262144 bytes)
+[WARN] perf hitch: severe 48791us top vise-luau 48475us
+[INFO] script ticks: 598 in the last 10 s (59.8 Hz, every game frame); 72 game script contexts passed over (no resource container)
+[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 153, dropped at most 0
+[INFO] [bhm] Alarm cut and CCTV recordings wiped.
+[INFO] [bhm] recordings: wiped at the security PC, vault 8
+[INFO] [bhm] alarm disabled at the security PC, vault 8
+[INFO] [bhm] bank: wanted cap held at 0 (was 6)
+[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 112, dropped at most 0
+[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 0, dropped at most 0
+[INFO] ui_kit: last 600 ticks: 3 game frames without a tick, most pieces in a frame 0, dropped at most 0
+[INFO] native radio: 0 s of music played; music in 0.0/s, taken 0.0/s (+0.000%); cushion 0.00 s, rebuilt 0, waiting pumps 11254; lowest game buffer 0 bytes, short pumps 0, cushion used 0
+[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 0, dropped at most 0
+[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 0, dropped at most 0
+[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 0, dropped at most 0
+[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 0, dropped at most 0
+[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 0, dropped at most 0
+[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 0, dropped at most 0
+[INFO] native radio: 0 s of music played; music in 0.0/s, taken 0.0/s (+0.000%); cushion 0.00 s, rebuilt 0, waiting pumps 11252; lowest game buffer 0 bytes, short pumps 0, cushion used 0
+[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 0, dropped at most 0
+[INFO] [ViceHook] [Kerosene] No waypoint set: put one on the map first
