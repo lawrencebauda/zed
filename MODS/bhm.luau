@@ -48,6 +48,8 @@ local CFG = {
 	zone_helicopter_model = "0x58FC7079F9A30ABA", -- GTA VI polmav / Police Maverick (verified MM3-64)
 	zone_helicopter_spawn_radius = 90.0, -- spawn the patrol aircraft this far outside the red-zone centre
 	zone_helicopter_altitude = 65.0, -- patrol waypoint height above the red-zone centre (metres)
+	zone_helicopter_spawn_altitude = 85.0, -- spawn the aircraft already airborne at this height above the red-zone centre
+	zone_helicopter_min_clearance = 120, -- native flight-task minimum clearance above terrain/obstacles (metres)
 	zone_helicopter_patrol_radius = 48.0, -- radius of the helicopter's repeating patrol orbit
 	zone_helicopter_speed = 38.0, -- helicopter mission cruise speed
 	zone_helicopter_patrol_refresh = 18.0, -- seconds between orbit waypoints
@@ -2882,6 +2884,8 @@ SLOW.N_CREATE_RESULT = { "VISE::_CREATE_RESULT", "u32->i32,h" }
 SLOW.N_CREATE_RELEASE = { "VISE::_CREATE_RELEASE", "u32->" }
 -- GTA VI 1.0.2.1 native: coordinate-based helicopter mission; extra vectors are native-required.
 SLOW.N_TASK_HELI_MISSION = { "0x785D414B252FD61E", "h,h,h,h,v3,i32,f32,f32,f32,i32,f32,i32,v3,v3->" }
+SLOW.N_SET_VEHICLE_ENGINE_ON = { "0x3465D18749B305EB", "h,b,b,b->" }
+SLOW.N_SET_HELI_BLADES_FULL_SPEED = { "0xEF04CB3267A60B06", "h->" }
 SLOW.N_DELETE_ENTITY = { "ENTITY::DELETE_ENTITY", "buf->" }
 -- GTA VI 1.0.2.1: police look/siren are a vehicle preset plus emergency-siren state.
 -- SET_VEHICLE_SIREN is not the GTA V equivalent in this build.
@@ -3387,14 +3391,17 @@ local function zone_helicopter_task(Z: any, H: any): boolean
 	local tx = Z.x + math.cos(angle) * radius
 	local ty = Z.y + math.sin(angle) * radius
 	local tz = Z.z + altitude
-	-- Mission type 4 flies to a coordinate. Cycling eight perimeter points creates a
-	-- continuous racetrack/orbit without relying on GTA V's coordinate-circle mission mode.
+	-- Mission type 4 flies to a coordinate. Eight perimeter points keep the
+	-- helicopter circling the red zone. Keep behaviorFlags at 0: this leaves the
+	-- game's normal flight-path obstacle avoidance enabled (do NOT set bit 64,
+	-- which is documented to make the pilot ignore obstacles).
+	local null_handle = string.rep(string.char(0), 16)
 	local ok, err = pcall(vise.native.call,
 		SLOW.N_TASK_HELI_MISSION[1], SLOW.N_TASK_HELI_MISSION[2],
-		local null_handle = string.rep(string.char(0), 16)
 		H.pilot, H.vehicle, null_handle, null_handle, tx, ty, tz, 4,
 		CFG.zone_helicopter_speed or 38.0, 30.0, -1.0,
-		120, 35.0, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+		math.max(60, CFG.zone_helicopter_min_clearance or 120), 35.0, 0,
+		0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 	if not ok then
 		log_("[bhm] Police Maverick patrol task failed for bank " .. tostring(Z.i) .. ": " .. tostring(err))
 		return false
@@ -3414,7 +3421,7 @@ local function zone_spawn_helicopter(Z: any, step: number): ()
 		local radius = (Z.r or 25.0) + (CFG.zone_helicopter_spawn_radius or 90.0)
 		local sx = Z.x + math.cos(angle) * radius
 		local sy = Z.y + math.sin(angle) * radius
-		local sz = Z.z + math.max(45.0, CFG.zone_helicopter_altitude or 65.0)
+		local sz = Z.z + math.max(60.0, CFG.zone_helicopter_spawn_altitude or 85.0)
 		local req_ok, req = pcall(vise.native.call, SLOW.N_CREATE_VEHICLE_TRACKED[1], SLOW.N_CREATE_VEHICLE_TRACKED[2],
 			CFG.zone_helicopter_model or "0x58FC7079F9A30ABA", sx, sy, sz, angle + math.pi)
 		if not req_ok or type(req) ~= "number" or req == 0 then
@@ -3436,6 +3443,16 @@ local function zone_spawn_helicopter(Z: any, step: number): ()
 			return
 		elseif status ~= "ready" then return end
 		H.vehicle, H.vehicle_req = entity, nil
+		-- Tracked creation places the Police Maverick at H.sx/H.sy/H.sz (well above ground).
+		-- Start the engine immediately and spin the rotors before the pilot is created/seated.
+		local engine_ok, engine_err = pcall(vise.native.call,
+			SLOW.N_SET_VEHICLE_ENGINE_ON[1], SLOW.N_SET_VEHICLE_ENGINE_ON[2], H.vehicle, true, true, false)
+		local rotor_ok, rotor_err = pcall(vise.native.call,
+			SLOW.N_SET_HELI_BLADES_FULL_SPEED[1], SLOW.N_SET_HELI_BLADES_FULL_SPEED[2], H.vehicle)
+		if not engine_ok or not rotor_ok then
+			log_("[bhm] Police Maverick startup native failed for bank " .. tostring(Z.i)
+				.. ": engine=" .. tostring(engine_err) .. " rotors=" .. tostring(rotor_err))
+		end
 		local pilot_model = COP_PED_MODELS[1]
 		local ok, req = pcall(vise.native.call, SLOW.N_CREATE_PED_TRACKED[1], SLOW.N_CREATE_PED_TRACKED[2],
 			pilot_model, H.sx, H.sy, H.sz, H.heading)
@@ -3459,6 +3476,9 @@ local function zone_spawn_helicopter(Z: any, step: number): ()
 		H.pilot, H.pilot_req = entity, nil
 		pcall(vise.native.call, SLOW.N_SET_ENTITY_VISIBLE[1], SLOW.N_SET_ENTITY_VISIBLE[2], H.pilot, true)
 		pcall(vise.native.call, SLOW.N_SET_PED_INTO_VEH[1], SLOW.N_SET_PED_INTO_VEH[2], H.pilot, H.vehicle, -1)
+		-- Reassert startup after the pilot takes the seat; the flight task then takes over.
+		pcall(vise.native.call, SLOW.N_SET_VEHICLE_ENGINE_ON[1], SLOW.N_SET_VEHICLE_ENGINE_ON[2], H.vehicle, true, true, false)
+		pcall(vise.native.call, SLOW.N_SET_HELI_BLADES_FULL_SPEED[1], SLOW.N_SET_HELI_BLADES_FULL_SPEED[2], H.vehicle)
 		if not zone_helicopter_task(Z, H) then
 			zone_helicopter_delete(H); Z.helicopter = nil
 			Z.helicopter_cooldown = CFG.zone_patrol_refresh or 5.0
