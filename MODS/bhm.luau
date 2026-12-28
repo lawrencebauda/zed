@@ -4984,30 +4984,12 @@ vise.on_tick(function(dt: number)
 			if Z.left <= 0 then
 				SLOW.zone_clear(zi)
 			else
-				-- Spawn bank patrols as soon as this red zone exists. This runs
-				-- regardless of whether the player is inside, outside, or near it.
-				-- Spawn coordinates and driving destination are derived only from Z.
+				-- Spawn patrols independently of the bank alarm. Do NOT trigger the
+				-- native site alarm merely because a red-zone object exists: GTA's
+				-- native alarm can independently make nearby civilians evacuate,
+				-- bypassing BHM's timer/red-zone civilian-response rules.
 				if CFG.zone_patrol_enabled then
 					pcall(zone_spawn_cruiser, Z, ped, step)
-					-- Preserve the game's native bank/site alarm, but do not create a
-					-- player-owned incident that can turn these patrols into pursuits.
-					Z.patrol_t = (Z.patrol_t or 0) + step
-					if Z.patrol_t >= (CFG.zone_patrol_refresh or 6.0) then
-						Z.patrol_t = 0.0
-						local zv = VAULTS[Z.i]
-						if zv and zv.door and not Z.site_alarm_triggered then
-							local site = nat(N.NEAREST_SITE, zv.door.x, zv.door.y, zv.door.z, 60.0, false, false)
-							if type(site) == "number" and site ~= 0 then
-								nat(SLOW.N_TRIGGER_ALARM, site)
-								-- Do not evacuate or reposition bank NPCs on alarm activation.
-								-- NPC response waits for timer expiry + player outside red zone.
-								-- Alarm activation alone must NOT request wanted-level police response.
-								-- The existing red-zone entry check below is the sole trigger.
-								log_("[bhm] native bank alarm activated; wanted response deferred until red-zone entry")
-								Z.site_alarm_triggered = true
-							end
-						end
-					end
 				end
 				-- 2D radius only so approaching from >15m above/below still triggers
 				local within = math.sqrt((x - Z.x) ^ 2 + (y - Z.y) ^ 2) <= Z.r
@@ -5036,17 +5018,22 @@ vise.on_tick(function(dt: number)
 		local fv = T.focus and VAULTS[T.focus]
 		for i, wait in pairs(T.fires) do
 			local v = VAULTS[i]
-			if wait - step > 0 then
+			local Z = T.zones[i]
+			-- Hold the native alarm while the player remains inside this bank's
+			-- red zone. GTA's native site alarm can start its own civilian flee
+			-- behavior, so it must not bypass BHM's red-zone exit gate.
+			local in_red_zone = Z ~= nil
+				and math.sqrt((x - Z.x) ^ 2 + (y - Z.y) ^ 2) <= (Z.r or 0)
+			if in_red_zone then
+				T.fires[i] = wait
+			elseif wait - step > 0 then
 				T.fires[i] = wait - step
 			else
 				local site = v and nat(N.NEAREST_SITE, v.door.x, v.door.y, v.door.z, 60.0, false, false)
 				if type(site) == "number" and site ~= 0 then
 					T.fires[i] = nil
 					nat(SLOW.N_TRIGGER_ALARM, site)
-					-- Native alarm activation alone does not start NPC evacuation.
-						-- Native alarm is independent of wanted response. The existing
-						-- red-zone entry check is the only place that raises wanted level.
-						log_(string.format("bank alarm: triggered site 0x%08X; wanted response deferred until red-zone entry", site))
+					log_(string.format("bank alarm: triggered site 0x%08X after player left red zone; wanted response remains gated by red-zone entry", site))
 				else
 					T.fires[i] = 0.5 -- retry until bank interior streams in
 				end
