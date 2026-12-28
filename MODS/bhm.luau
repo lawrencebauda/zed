@@ -595,7 +595,17 @@ local S = {
 
 local UI: any = nil
 do
-	local ok, kit = pcall(require, "ui_kit")
+	-- Prefer the rotated renderer: BHM passes the helicopter arrow bearing to
+	-- Draw.image(..., uv, heading), and this module forwards heading to the
+	-- native sprite renderer. Fall back to the stock kit if the optional module
+	-- has not been installed, so the rest of BHM can still start.
+	local ok, kit = pcall(require, "ui_kit_draw_rotated")
+	if not ok or type(kit) ~= "table" then
+		ok, kit = pcall(require, "ui_kit")
+		if ok and type(kit) == "table" then
+			pcall(vise.log, "[bhm] ui_kit_draw_rotated not found; using ui_kit (helicopter arrow rotation may be unavailable)")
+		end
+	end
 	if ok and type(kit) == "table" then
 		UI = kit
 		pcall(UI.input.bind, "extra", { CFG.key_interact }, { CFG.pad_interact }, CFG.key_interact, CFG.pad_interact)
