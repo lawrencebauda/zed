@@ -883,9 +883,17 @@ local function piece(key: string, hash: number, x: number, y: number, w: number,
     end
     local clip = state.clip
     if clip ~= nil and heading ~= nil and heading ~= 0 then
-        -- a turned piece is kept or left out whole, by its middle
-        local mx, my = x + w / 2, y + h / 2
-        if mx < clip[1] or mx > clip[1] + clip[3] or my < clip[2] or my > clip[2] + clip[4] then
+        -- Conservative rotated AABB intersection: the sprite may overlap the
+        -- clip even when its centre is outside. Rotated sprites are kept/culled
+        -- whole because the native sprite path cannot crop transformed geometry.
+        local radians = math.rad(heading)
+        local c, s = math.abs(math.cos(radians)), math.abs(math.sin(radians))
+        local half_w = (c * w + s * h) * 0.5
+        local half_h = (s * w + c * h) * 0.5
+        local mx, my = x + w * 0.5, y + h * 0.5
+        local cx, cy, cw, ch = clip[1], clip[2], clip[3], clip[4]
+        if mx + half_w <= cx or mx - half_w >= cx + cw
+            or my + half_h <= cy or my - half_h >= cy + ch then
             return
         end
     elseif clip ~= nil then
