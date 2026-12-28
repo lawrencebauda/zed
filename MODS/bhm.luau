@@ -3088,8 +3088,8 @@ local function responding_unit_esp_sync(): ()
 	SLOW.helicopter_path_esp_items = heli_path_items
 end
 
--- Police helicopter off-screen blip: points the way while the helicopter is out of view,
--- fades as the camera turns to it, and is gone once the helicopter itself is on screen.
+-- Police helicopter direction indicator: fixed at screen centre, rotates toward the
+-- helicopter's camera-relative bearing, and fades as the helicopter enters view.
 if UI then
 	pcall(function()
 		local RANGE_FADE_SECONDS = 0.6 -- fade when entering / leaving the recognition radius
@@ -3138,9 +3138,8 @@ if UI then
 				local rotor = a > 0.01 and Draw.picture("bhm_images/heli_spin.png")
 				if not rotor then continue end
 
-				-- Project the target direction onto the screen plane. This gives
-				-- a true 360-degree bearing, so the cue can sit on the top, bottom,
-				-- left, or right edge instead of collapsing toward the top.
+				-- Project the target direction onto the screen plane to calculate
+				-- the arrow's 360-degree rotation while the indicator stays centred.
 				local screen_dx, screen_dy
 				if forward > 0.1 then
 					local half_fov = math.tan(math.rad(fov) / 2)
