@@ -2,6 +2,7 @@
 -- Copyright (c) 2026 the Bank Heist Mod authors. MIT License (see LICENSE). Needs VISE 0.6.0; the vault alarm hook is bhm-alarm-guard.asi.
 
 local RELEASE = true
+local NpcDirector = require("npc_director") -- VISE v1.2.0 guarded civilian behavior presets
 local MOD_VERSION = "1.0.12"
 
 -- BANK SECURITY GUARD PED MODELS (REFERENCE)
@@ -33,6 +34,11 @@ local CFG = {
 	zone_blinks = 2,               -- how many times the red zone blinks when the timer runs out (0 = no blink)
 	zone_blink_speed = 0.15,       -- BLINK SPEED: seconds for each off and each on; smaller = faster
 	zone_patrol_enabled = true,    -- dispatch native cops toward the bank when the alarm trips
+	civilian_evacuation = true, -- evacuate civilians only after the bank alarm actually trips
+	civilian_evacuation_scan_radius = 55.0, -- radius used to locate nearby ambient peds around each bank
+	civilian_evacuation_scan_seconds = 8.0, -- keep discovering civilians briefly after alarm activation
+	civilian_evacuation_scan_interval = 0.75, -- seconds between discovery passes
+	civilian_evacuation_max_peds = 64, -- per-bank tracking cap
 	zone_patrol_refresh = 6.0,     -- seconds between police patrol/response dispatches in an active red zone
 	zone_cruisers_max = 3,         -- max active cruiser responses per red zone
 	zone_cruiser_spawn_dist = 85.0, -- distance outside the red zone to spawn responding cruisers
@@ -2564,6 +2570,149 @@ function SLOW.in_bank(v, x: number, y: number, z: number): boolean
 	return SLOW.to(v, "bank", x, y, z) <= CFG.bank_radius
 end
 
+
+-- ============================================================================
+-- Civilian bank-alarm evacuation (VISE v1.2.0 NPC behavior handling)
+-- ============================================================================
+-- Alarm activation is the ONLY entry point. Merely entering/loading a bank does
+-- not start evacuation. Both bank security guard models are explicitly exempt.
+local SECURITY_GUARD_MODEL_HASHES: { [string]: boolean } = {}
+for _, model_name in {
+	"s_f_x_aa_securityguardbank_00",
+	"s_m_x_aa_securityguardbank_00",
+} do
+	local ok_hash, hash = pcall(vise.mm3_64, model_name)
+	if ok_hash and type(hash) == "string" then
+		SECURITY_GUARD_MODEL_HASHES[string.upper(hash)] = true
+	end
+end
+
+SLOW.evac = SLOW.evac or {}
+
+local function evac_valid_ped(ped: string): boolean
+	if type(ped) ~= "string" or not vise.native.handle_valid(ped) then return false end
+	local ok, exists = pcall(vise.native.call, "ENTITY::DOES_ENTITY_EXIST", "h->b", ped)
+	if not ok or exists ~= true then return false end
+	local ok_dead, dead = pcall(vise.native.call, "ENTITY::IS_ENTITY_DEAD", "h->b", ped)
+	return ok_dead and dead ~= true
+end
+
+local function evac_is_exempt(ped: string): boolean
+	local model = nat(N.GET_ENTITY_MODEL, ped)
+	return type(model) == "string" and SECURITY_GUARD_MODEL_HASHES[string.upper(model)] == true
+end
+
+local function evac_add_candidate(bank_index: number, v: any, ped: string): ()
+	local E = SLOW.evac[bank_index]
+	if not E or E.peds[ped] or not evac_valid_ped(ped) or evac_is_exempt(ped) then return end
+	local px, py, pz = nat(N.GET_ENTITY_COORDS, ped, true)
+	if type(px) ~= "number" or not SLOW.in_bank(v, px, py, pz) then return end
+	if E.count >= (CFG.civilian_evacuation_max_peds or 64) then return end
+
+	-- VISE npc_director wraps the verified TASK_FLEE_PED ABI, restores ambient
+	-- reactivity, and catches native faults. No security ped reaches this call.
+	local ok_call, result = pcall(NpcDirector.set_flee_from_player, ped, nil, 0)
+	if ok_call and result == true then
+		E.peds[ped] = true
+		E.count += 1
+	end
+end
+
+local function evac_scan_seed(bank_index: number, v: any, x: number, y: number, z: number): ()
+	local closest = buffer.create(16)
+	local ok_closest, found = pcall(
+		vise.native.call,
+		"PED::GET_CLOSEST_PED",
+		"v3,f32,b,b,buf,b,b,b,b->b",
+		x, y, z, CFG.civilian_evacuation_scan_radius or 55.0,
+		false, false, closest, false, false, false, false
+	)
+	if not ok_closest or found ~= true then return end
+	local seed = buffer.tostring(closest)
+	if not vise.native.handle_valid(seed) then return end
+
+	-- GTA VI entity handles are 16-byte scrGuids. GET_PED_NEARBY_PEDS writes
+	-- a capacity-prefixed array into this aligned VISE buffer.
+	local max_peds = math.min(64, math.max(1, CFG.civilian_evacuation_max_peds or 64))
+	local nearby = buffer.create(16 + max_peds * 16)
+	buffer.writei32(nearby, 0, max_peds)
+	local ok_nearby, count = pcall(
+		vise.native.call,
+		"PED::GET_PED_NEARBY_PEDS",
+		"h,buf,i32->i32",
+		seed, nearby, -1
+	)
+	if not ok_nearby or type(count) ~= "number" then return end
+	count = math.min(max_peds, math.max(0, math.floor(count)))
+	for index = 0, count - 1 do
+		local ped = buffer.readstring(nearby, 16 + index * 16, 16)
+		if vise.native.handle_valid(ped) then
+			evac_add_candidate(bank_index, v, ped)
+		end
+	end
+	evac_add_candidate(bank_index, v, seed)
+end
+
+local function evac_scan_bank(bank_index: number): ()
+	local v = VAULTS[bank_index]
+	local E = SLOW.evac[bank_index]
+	if not v or not E then return end
+	-- Bank-relative seeds ensure the scan still works after the player escapes
+	-- far away. Boundary vertices cover irregularly shaped bank footprints.
+	local cx, cy, cz = SLOW.center(v, "bank")
+	evac_scan_seed(bank_index, v, cx, cy, cz)
+	if v.area then
+		for _, point in ipairs(v.area) do
+			evac_scan_seed(bank_index, v, point.x, point.y, point.z)
+		end
+	end
+	evac_scan_seed(bank_index, v, v.door.x, v.door.y, v.door.z)
+end
+
+function SLOW.evac_start(bank_index: number): ()
+	if CFG.civilian_evacuation ~= true or SLOW.evac[bank_index] then return end
+	if not VAULTS[bank_index] then return end
+	SLOW.evac[bank_index] = {
+		peds = {},
+		count = 0,
+		scan_left = math.max(0.0, CFG.civilian_evacuation_scan_seconds or 8.0),
+		scan_accum = 0.0,
+	}
+	log_("civilian evacuation started for bank " .. tostring(bank_index) .. " (bank guards excluded)")
+	evac_scan_bank(bank_index)
+end
+
+function SLOW.evac_tick(dt: number): ()
+	if CFG.civilian_evacuation ~= true then return end
+	local step = math.max(0.0, dt or 0.0)
+	for bank_index, E in pairs(SLOW.evac) do
+		local v = VAULTS[bank_index]
+		if not v then
+			SLOW.evac[bank_index] = nil
+		else
+			E.scan_accum += step
+			if E.scan_left > 0 and E.scan_accum >= (CFG.civilian_evacuation_scan_interval or 0.75) then
+				E.scan_accum = 0.0
+				E.scan_left = math.max(0.0, E.scan_left - step)
+				evac_scan_bank(bank_index)
+			end
+			for ped in pairs(E.peds) do
+				if not evac_valid_ped(ped) or evac_is_exempt(ped) then
+					E.peds[ped] = nil
+				else
+					local px, py, pz = nat(N.GET_ENTITY_COORDS, ped, true)
+					if type(px) == "number" and not SLOW.in_bank(v, px, py, pz) then
+						-- Release the flee task at the boundary and return civilians
+						-- to ordinary ambient wandering/reactive world events.
+						pcall(NpcDirector.set_ambient_wander, ped)
+						E.peds[ped] = nil
+					end
+				end
+			end
+		end
+	end
+end
+
 -- countdown, bottom right. seen: countdown started. rung: the alarm has gone off (cannot be cut again)
 SLOW.heist = { zones = {} :: { [number]: any }, timers = {} :: { [number]: number }, fires = {} :: { [number]: number }, vi = nil :: number?, left = 0.0, seen = {} :: { [number]: boolean }, rung = {} :: { [number]: boolean },
 	focus = nil :: number?, fire = nil :: number?, t = 0.0, w = 0, pin = 0.0, veil = 0.0 }
@@ -4470,6 +4619,9 @@ vise.on_tick(function(dt: number)
 		end
 
 		local function ring(i: number, quiet: boolean?, from_zone: boolean?)
+			-- Evacuate civilians only when the actual bank alarm trips.
+			-- Runs for both inside-bank and outside-bank timer expiration.
+			SLOW.evac_start(i)
 			log_("bank alarm: vault " .. i)
 			if not quiet then -- quiet: no bank_zone.wav
 				local rv = VAULTS[i]
@@ -4527,6 +4679,8 @@ vise.on_tick(function(dt: number)
 		elseif (not near or not SLOW.timer_near) and TIMER_SND.played and SLOW.fixed("timer_sound") then
 			snd_timer_stop()
 		end
+		-- Evacuation is independent of red-zone creation and player distance.
+		SLOW.evac_tick(step)
 		for zi, Z in pairs(T.zones) do
 			Z.left -= step
 			SLOW.zone_blink(Z, step)
