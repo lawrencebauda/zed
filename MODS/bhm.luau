@@ -65,6 +65,8 @@ local CFG = {
 	zone_helicopter_pursuit_min_height = 35, -- minimum pursuit clearance
 	zone_helicopter_sight_range = 450.0, -- maximum distance at which the pilot can visually identify the wanted player
 	zone_helicopter_suspicion_seconds = 1.5, -- continuous clear sight required before the pilot reports the player to native police AI
+	zone_helicopter_marker_fade_start = 250.0, -- begin shrinking the helicopter HUD marker beyond this distance (metres)
+	zone_helicopter_marker_fade_end = 450.0, -- remove the helicopter HUD marker at or beyond this distance (metres)
 	zone_cruiser_spawn_dist = 45.0, -- distance outside the red zone to spawn responding cruisers
 	zone_cruiser_speed = 35.0, -- urgent response speed in m/s; capped to reduce pedestrian impact risk
 	zone_cruiser_driving_style = 786487, -- shortcut-first urgent response: stop for vehicles (1) and peds (2), swerve around vehicles (4), steer around peds (16) and objects (32), use shortcut links (262144), change lanes around obstructions (524288); no oncoming-lane or straight-line override
@@ -2925,6 +2927,7 @@ SLOW.N_BLIP_SET_ATTACHED_ENTITY = { "0x62918CED7CBC0752", "i32,h,i32,i32,b->i32"
 SLOW.N_SET_BLIP_COORDS = { "MAP::SET_BLIP_COORDS", "i32,v3->b" }
 SLOW.N_SET_BLIP_SPRITE = { "MAP::SET_BLIP_SPRITE", "i32,u32,b->" }
 SLOW.N_SET_BLIP_SCALE = { "HUD::SET_BLIP_SCALE", "i32,f32->b" }
+SLOW.N_DOES_BLIP_EXIST = { "MAP::DOES_BLIP_EXIST", "i32->b" }
 SLOW.N_ESP_WORLD_TO_SCREEN = { "GRAPHICS::GET_SCREEN_COORD_FROM_WORLD_COORD", "v3,buf,buf->b" }
 
 -- GTA VI model keys are 64-bit MM3-64 values. The VISE Menu Buffalo preset ID
@@ -3450,10 +3453,18 @@ local function zone_helicopter_blip_remove(H: any): ()
 end
 
 local function zone_helicopter_blip_create(Z: any, H: any): boolean
-	if H.blip and H.blip > 0 then return true end
+	if H.blip and H.blip > 0 then
+		local exists_ok, exists = pcall(vise.native.call,
+			SLOW.N_DOES_BLIP_EXIST[1], SLOW.N_DOES_BLIP_EXIST[2], H.blip)
+		if exists_ok and exists == true then return true end
+		H.blip, H.blip_attached = nil, false
+	end
 	if not zone_entity_exists(H.vehicle) then return false end
-	local police_style = 0xE793A75A -- joaat("blip_style_cop_persistent")
-	local helicopter_icon = 0xF41EFBB0 -- joaat("blip_heli")
+	-- Use the verified GTA VI cop style. The old "cop_persistent" hash was
+	-- not in the game's style table, so it could create a handle with no valid
+	-- style for the game to render.
+	local police_style = 0xA0ED772A -- joaat("blip_style_cop"), verified GTA VI style
+	local helicopter_icon = 0xF41EFBB0 -- joaat("blip_heli"), verified GTA VI icon
 	local hx, hy, hz = nat(N.GET_ENTITY_COORDS, H.vehicle, true)
 	if type(hx) ~= "number" or type(hy) ~= "number" or type(hz) ~= "number" then return false end
 	local ok, blip_id = pcall(vise.native.call,
@@ -3462,8 +3473,7 @@ local function zone_helicopter_blip_create(Z: any, H: any): boolean
 		log_("[bhm] GTA VI police helicopter point-blip creation failed: " .. tostring(blip_id))
 		return false
 	end
-	H.blip = blip_id
-	-- The final BOOL must be true; false produced a registered but non-rendering marker.
+	H.blip, H.blip_attached = blip_id, false
 	local sprite_ok, sprite_err = pcall(vise.native.call,
 		SLOW.N_SET_BLIP_SPRITE[1], SLOW.N_SET_BLIP_SPRITE[2], blip_id, helicopter_icon, true)
 	if not sprite_ok then
@@ -3472,16 +3482,10 @@ local function zone_helicopter_blip_create(Z: any, H: any): boolean
 		return false
 	end
 	pcall(vise.native.call, SLOW.N_SET_BLIP_SCALE[1], SLOW.N_SET_BLIP_SCALE[2], blip_id, 1.25)
-	local attach_ok, attached_id = pcall(vise.native.call,
-		SLOW.N_BLIP_SET_ATTACHED_ENTITY[1], SLOW.N_BLIP_SET_ATTACHED_ENTITY[2],
-		blip_id, H.vehicle, 0x48C76438, 0, true)
-	if attach_ok and type(attached_id) == "number" and attached_id > 0 then
-		H.blip, H.blip_attached = attached_id, true
-		log_("[bhm] native persistent police helicopter HUD marker attached; sprite=blip_heli bank=" .. tostring(Z.i))
-	else
-		H.blip_attached = false
-		log_("[bhm] helicopter HUD marker created; coordinate-follow fallback active: " .. tostring(attached_id))
-	end
+	local exists_ok, exists = pcall(vise.native.call,
+		SLOW.N_DOES_BLIP_EXIST[1], SLOW.N_DOES_BLIP_EXIST[2], blip_id)
+	log_(string.format("[bhm] helicopter HUD point marker created; id=%s exists=%s style=blip_style_cop sprite=blip_heli bank=%s",
+		tostring(blip_id), tostring(exists_ok and exists == true), tostring(Z.i)))
 	return true
 end
 
@@ -3644,9 +3648,9 @@ local function zone_spawn_helicopter(Z: any, player_ped: any, step: number): ()
 				local fade = math.max(0.0, math.min(1.0, (marker_distance - fade_start) / (fade_end - fade_start)))
 				local scale = 1.25 - (0.95 * fade)
 				pcall(vise.native.call, SLOW.N_SET_BLIP_SCALE[1], SLOW.N_SET_BLIP_SCALE[2], H.blip, scale)
-				if H.blip_attached ~= true then
-					pcall(vise.native.call, SLOW.N_SET_BLIP_COORDS[1], SLOW.N_SET_BLIP_COORDS[2], H.blip, hx, hy, hz)
-				end
+				-- Keep the point blip synced directly; do not trust the unverified
+				-- attachment native's return value as proof of a working HUD attachment.
+				pcall(vise.native.call, SLOW.N_SET_BLIP_COORDS[1], SLOW.N_SET_BLIP_COORDS[2], H.blip, hx, hy, hz)
 			end
 		end
 	end
