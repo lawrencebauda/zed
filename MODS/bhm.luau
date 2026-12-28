@@ -4937,13 +4937,18 @@ vise.on_tick(function(dt: number)
 							local site = nat(N.NEAREST_SITE, zv.door.x, zv.door.y, zv.door.z, 60.0, false, false)
 							if type(site) == "number" and site ~= 0 then
 								nat(SLOW.N_TRIGGER_ALARM, site)
-								-- If the native alarm is tripped while the player is outside
-								-- the bank interior, randomly send half of the civilians fleeing.
-								-- Entering the bank or the alarm alone never requests wanted level.
+								-- Snapshot the player's actual bank-interior position when the
+								-- early alarm trips. Inside = 50/50 flee/cower; outside = all flee.
+								-- Alarm activation itself never grants wanted level.
 								local bank = VAULTS[Z.i]
-								if bank and not SLOW.in_bank(bank, x, y, z) then
-									SLOW.panic_bank_npcs(Z.i, bank, false, true)
-									log_(string.format("bank NPC response: early alarm outside bank; random civilian flee response at bank %d", Z.i))
+								if bank then
+									local player_inside_bank = SLOW.in_bank(bank, x, y, z)
+									SLOW.panic_bank_npcs(Z.i, bank, player_inside_bank, false)
+									if player_inside_bank then
+										log_(string.format("bank NPC response: early alarm inside bank; 50%% civilian flee/cower split at bank %d", Z.i))
+									else
+										log_(string.format("bank NPC response: early alarm outside bank; all civilians evacuate at bank %d", Z.i))
+									end
 								end
 								log_("[bhm] native bank alarm activated; wanted response deferred until red-zone entry")
 								Z.site_alarm_triggered = true
@@ -4957,21 +4962,22 @@ vise.on_tick(function(dt: number)
 					local bank = VAULTS[Z.i]
 					if bank then
 						SLOW.panic_pending[Z.i] = nil
-						SLOW.panic_contained[Z.i] = within
-						SLOW.panic_bank_npcs(Z.i, bank, within)
-						if within then
-							log_(string.format("bank NPC response: timer expired inside red zone; 50%% panic flee, 50%% hold position at bank %d", Z.i))
+						-- Civilian behavior is based on the player's bank-interior
+						-- position, never merely their position inside the red-zone radius.
+						local player_inside_bank = SLOW.in_bank(bank, x, y, z)
+						SLOW.panic_contained[Z.i] = player_inside_bank
+						SLOW.panic_bank_npcs(Z.i, bank, player_inside_bank, false)
+						if player_inside_bank then
+							log_(string.format("bank NPC response: timer expired inside bank; 50%% civilian flee/cower split at bank %d", Z.i))
 						else
-							log_(string.format("bank NPC response: timer expired outside red zone; civilian evacuation started at bank %d", Z.i))
+							log_(string.format("bank NPC response: timer expired outside bank; all civilians evacuate at bank %d", Z.i))
 						end
 					end
 				end
 				if not within then
-					if SLOW.panic_contained[Z.i] == true then
-						SLOW.panic_contained[Z.i] = false
-						local bank = VAULTS[Z.i]
-						if bank then SLOW.panic_evacuate_remaining(Z.i, bank) end
-					end
+					-- Do not overwrite the alarm-time civilian decision when the
+					-- player later leaves the red zone; cowering civilians stay put.
+					SLOW.panic_contained[Z.i] = false
 					Z.armed = true -- someone already inside the circle at zero has to leave it first
 				elseif Z.armed then
 					Z.armed = false
