@@ -2766,16 +2766,21 @@ vise.on_tick(function(_dt: number)
 						end
 						for _, ped in ipairs(live_peds) do
 							if ped ~= player() and vise.native.handle_valid(ped)
-								and nat(N.IS_PED_A_PLAYER, ped) ~= true
-								and not is_bank_authorized_ped(ped) then
+								and nat(N.IS_PED_A_PLAYER, ped) ~= true then
 								local px, py, pz = nat(N.GET_ENTITY_COORDS, ped, true)
 								if type(px) == "number" and dist(px, py, pz, bank.door.x, bank.door.y, bank.door.z) <= 35.0
-									and npc_in_bank_interior(bank_index, bank, px, py, pz)
-									and not handled[ped] then
-									handled[ped] = true
-									local hold_position = SLOW.panic_contained[bank_index] == true and math.random() >= 0.5
-									table.insert(SLOW.panic_queue, { ped = ped, x = bank.door.x, y = bank.door.y, z = bank.door.z, bank = bank_index, police = false, hold = hold_position })
-									log_("bank access control: civilian entering tripped bank; panic response queued for bank " .. tostring(bank_index))
+									and npc_in_bank_interior(bank_index, bank, px, py, pz) then
+									if is_bank_security_ped(ped) then
+										-- The native alarm can restart flee behaviour after the
+										-- initial task. Reassert the armed/alerted guard posture.
+										pcall(vise.native.call, N.SET_PED_ALERTNESS[1], N.SET_PED_ALERTNESS[2], ped, 3)
+										pcall(vise.native.call, N.TASK_GUARD_CURRENT_POSITION[1], N.TASK_GUARD_CURRENT_POSITION[2], ped, 8.0, 20.0, true)
+									elseif not is_bank_authorized_ped(ped) and not handled[ped] then
+										handled[ped] = true
+										local hold_position = SLOW.panic_contained[bank_index] == true and math.random() >= 0.5
+										table.insert(SLOW.panic_queue, { ped = ped, x = bank.door.x, y = bank.door.y, z = bank.door.z, bank = bank_index, police = false, hold = hold_position })
+										log_("bank access control: civilian entering tripped bank; panic response queued for bank " .. tostring(bank_index))
+									end
 								end
 							end
 						end
@@ -2791,13 +2796,22 @@ vise.on_tick(function(_dt: number)
 		processed += 1
 		if vise.native.handle_valid(item.ped) and nat(N.ENTITY_EXISTS, item.ped) == true then
 			local ok, err
-			if item.police then
-				-- First move each NPC to its own nearby point; a later tick converts
-				-- that individual destination into a defensive hold position.
+			if item.security then
+				-- Bank security must never take the civilian flee/movement path.
+				-- Override the game's alarm flee task immediately and hold the guard
+				-- at their current position; the periodic security sweep reasserts it.
+				pcall(vise.native.call, N.SET_PED_ALERTNESS[1], N.SET_PED_ALERTNESS[2], item.ped, 3)
+				ok, err = pcall(vise.native.call, N.TASK_GUARD_CURRENT_POSITION[1], N.TASK_GUARD_CURRENT_POSITION[2],
+					item.ped, 8.0, 20.0, true)
+				if not ok then
+					log_("bank panic: security guard hold failed at bank " .. tostring(item.bank) .. ": " .. tostring(err))
+				end
+			elseif item.police then
+				-- BHM response officers move to individual defensive positions first.
 				ok, err = pcall(vise.native.call, N.TASK_GO_STRAIGHT_TO_COORD[1], N.TASK_GO_STRAIGHT_TO_COORD[2],
 					item.ped, item.tx, item.ty, item.tz, 1.0, 10000, -1.0, 0.25)
 				if ok then
-					table.insert(SLOW.panic_arrivals, { ped = item.ped, bank = item.bank, security = item.security, tx = item.tx, ty = item.ty, tz = item.tz, age = 0.0 })
+					table.insert(SLOW.panic_arrivals, { ped = item.ped, bank = item.bank, security = false, tx = item.tx, ty = item.ty, tz = item.tz, age = 0.0 })
 				else
 					log_("bank panic: unique defensive move failed at bank " .. tostring(item.bank) .. ": " .. tostring(err))
 				end
