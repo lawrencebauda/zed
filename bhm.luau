@@ -2,7 +2,7 @@
 -- Copyright (c) 2026 the Bank Heist Mod authors. MIT License (see LICENSE). Needs VISE 0.6.0; the vault alarm hook is bhm-alarm-guard.asi.
 
 local RELEASE = true
-local MOD_VERSION = "1.0.8"
+local MOD_VERSION = "1.0.9"
 
 local CFG = {
 	dev_keys = false, -- Ctrl+Numpad set-up keys and Ctrl+arrow drill nudges (for mapping)
@@ -32,6 +32,7 @@ local CFG = {
 	zone_cruisers_max = 3,         -- max active cruiser responses per red zone
 	zone_cruiser_spawn_dist = 85.0, -- distance outside the red zone to spawn responding cruisers
 	zone_cruiser_speed = 38.0, -- urgent response speed in m/s
+	zone_cruiser_driving_style = 786468, -- rushed: ignore red lights and drive around traffic; no law-abiding stop flags
 	zone_arrival_radius = 18.0, -- arrival distance for officer dismount
 	zone_foot_patrol_refresh = 24.0, -- seconds between foot patrol task refreshes
 	zone_player_engage = true, -- engage wanted players inside this active red zone
@@ -2753,10 +2754,10 @@ local function zone_start_bank_route(Z: any, P: any): boolean
 	P.target_x, P.target_y, P.target_z, P.target_h = target_x, target_y, target_z, target_h
 	Z.dispatch_destinations = Z.dispatch_destinations or {}
 	Z.dispatch_destinations[slot] = { x = target_x, y = target_y, z = target_z }
-	log_(string.format("[bhm] dispatch road node bank=%d slot=%d node=(%.1f,%.1f,%.1f) heading=%.1f",
-		Z.i, slot, target_x, target_y, target_z, target_h or 0.0))
+	log_(string.format("[bhm] dispatch road node bank=%d slot=%d style=%d node=(%.1f,%.1f,%.1f) heading=%.1f",
+		Z.i, slot, CFG.zone_cruiser_driving_style or 786468, target_x, target_y, target_z, target_h or 0.0))
 	local ok_task, task_err = pcall(vise.native.call, SLOW.N_TASK_VEH_DRIVE[1], SLOW.N_TASK_VEH_DRIVE[2],
-		P.driver, P.vehicle, target_x, target_y, target_z, CFG.zone_cruiser_speed or 38.0, 1, P.vehicle_model, 1074528293, 5.0, -1.0)
+		P.driver, P.vehicle, target_x, target_y, target_z, CFG.zone_cruiser_speed or 38.0, 1, P.vehicle_model, CFG.zone_cruiser_driving_style or 786468, 5.0, -1.0)
 	if not ok_task then
 		log_("[bhm] bank road-node drive task failed: " .. tostring(task_err))
 		P.route_started = false
