@@ -2,7 +2,7 @@
 -- Copyright (c) 2026 the Bank Heist Mod authors. MIT License (see LICENSE). Needs VISE 0.6.0; the vault alarm hook is bhm-alarm-guard.asi.
 
 local RELEASE = true
-local MOD_VERSION = "1.0.13"
+local MOD_VERSION = "1.0.14"
 
 local CFG = {
 	dev_keys = false, -- Ctrl+Numpad set-up keys and Ctrl+arrow drill nudges (for mapping)
@@ -40,7 +40,8 @@ local CFG = {
 	zone_foot_patrol_refresh = 24.0, -- seconds between foot patrol task refreshes
 	zone_officer_unlock_doors = true, -- responding officers automatically unlock ordinary locked doors near their patrol path
 	zone_officer_unlock_radius = 9.0, -- metres around a walking officer to check for doors to unlock
-	zone_officer_unlock_refresh = 0.75, -- seconds between nearby-door scans per active bank response
+	zone_officer_unlock_refresh = 0.75, -- seconds between incremental nearby-door scan batches
+	zone_officer_unlock_batch = 4, -- maximum door records examined per game tick (keeps scans frame-safe)
 	zone_player_engage = true, -- engage wanted players inside this active red zone
 	-- notice shown when time runs out while you are outside the bank
 	cctv_notice = true,            -- false = no notice
@@ -2717,16 +2718,17 @@ local function zone_find_bank_road_node(Z: any, slot: number): (number?, number?
 	local desired = ((slot - 1) * (2.0 * math.pi / slots)) + (Z.destination_rotation or 0.0)
 	local target_radius = math.max(6.0, CFG.zone_parking_radius or 25.0)
 	local separation_min = math.max(5.0, CFG.zone_parking_separation or 22.0)
-	local radii = { target_radius, target_radius + 10.0, target_radius + 20.0,
-		target_radius + 30.0, target_radius + 40.0, target_radius + 55.0,
-		target_radius + 70.0, target_radius + 85.0 }
+	-- Keep native road-node queries bounded; the former 8 x 36 search
+	-- issued 288 native calls for every cruiser during dispatch.
+	local radii = { target_radius, target_radius + 15.0, target_radius + 30.0,
+		target_radius + 50.0, target_radius + 75.0 }
 	local best_x, best_y, best_z, best_h = nil, nil, nil, nil
 	local best_score = math.huge
 	local best_separation = 0.0
 	Z.dispatch_destinations = Z.dispatch_destinations or {}
 	for _, radius in ipairs(radii) do
-		for n = 1, 36 do
-			local a = (n - 1) * (2.0 * math.pi / 36.0)
+		for n = 1, 16 do
+			local a = (n - 1) * (2.0 * math.pi / 16.0)
 			local qx, qy = Z.x + math.cos(a) * radius, Z.y + math.sin(a) * radius
 			local pos, heading = buffer.create(16), buffer.create(4)
 			local ok, found = pcall(vise.native.call,
@@ -2802,9 +2804,9 @@ local function zone_unlock_doors_for_officers(Z: any): ()
 	if Z.door_unlock_scan_t > 0.0 then return end
 	Z.door_unlock_scan_t = math.max(0.25, CFG.zone_officer_unlock_refresh or 0.75)
 
-	-- Snapshot VISE's currently streamed world doors once per scan, then compare
-	-- them with every responding officer. This avoids model-hash guesses and
-	-- only unlocks doors that are actually near a walking response unit.
+	-- Incremental scan: never walk the entire world-door list in one game tick.
+	-- Four records per tick means at most a small, predictable number of native
+	-- calls instead of hundreds/thousands in a single frame.
 	local officer_positions = {}
 	for _, O in ipairs(Z.officers or {}) do
 		if (O.phase == "patrol" or O.phase == "combat") and zone_entity_exists(O.ped) then
@@ -2816,36 +2818,46 @@ local function zone_unlock_doors_for_officers(Z: any): ()
 	end
 	if #officer_positions == 0 then return end
 
-	local ok_snapshot, count = pcall(vise.native.call,
-		SLOW.N_DOOR_SNAPSHOT[1], SLOW.N_DOOR_SNAPSHOT[2])
-	if not ok_snapshot or type(count) ~= "number" or count <= 0 then return end
-	Z.door_unlock_requested = Z.door_unlock_requested or {}
-	local unlocked_now = 0
+	if not Z.door_scan_count or not Z.door_scan_index or Z.door_scan_index >= Z.door_scan_count then
+		local ok_snapshot, count = pcall(vise.native.call,
+			SLOW.N_DOOR_SNAPSHOT[1], SLOW.N_DOOR_SNAPSHOT[2])
+		if not ok_snapshot or type(count) ~= "number" or count <= 0 then
+			Z.door_scan_count, Z.door_scan_index = nil, nil
+			return
+		end
+		Z.door_scan_count = math.min(count, 512)
+		Z.door_scan_index = 0
+		Z.door_unlock_requested = Z.door_unlock_requested or {}
+	end
+
+	local count = Z.door_scan_count
+	local first = Z.door_scan_index
+	local batch = math.clamp(math.floor(CFG.zone_officer_unlock_batch or 4), 1, 8)
 	local radius = math.max(2.0, CFG.zone_officer_unlock_radius or 9.0)
-	for index = 0, math.min(count, 512) - 1 do
+	local unlocked_now = 0
+	local last = math.min(count - 1, first + batch - 1)
+	for index = first, last do
 		local ok_id, door_id = pcall(vise.native.call,
 			SLOW.N_DOOR_SNAPSHOT_AT[1], SLOW.N_DOOR_SNAPSHOT_AT[2], index)
 		if ok_id and type(door_id) == "string" and door_id ~= "0x0000000000000000" then
-			local ok_info, found_info, flags = pcall(vise.native.call,
-				SLOW.N_DOOR_GET_INFO[1], SLOW.N_DOOR_GET_INFO[2], door_id)
-			if ok_info and found_info == true and type(flags) == "number" then
-				local is_locked = flags % 2 == 1
-				local is_permanent = flags == 0x01000001
-				local is_broken = bit32.band(flags, 0x280000) == 0x80000
-				if not is_locked then
-					Z.door_unlock_requested[door_id] = nil
-					
-				elseif not is_permanent and not is_broken and not Z.door_unlock_requested[door_id] then
-					local ok_pos, found_pos, dx, dy, dz = pcall(vise.native.call,
-						SLOW.N_DOOR_GET_POS[1], SLOW.N_DOOR_GET_POS[2], door_id)
-					if ok_pos and found_pos == true and type(dx) == "number" and type(dy) == "number" and type(dz) == "number" then
-						local nearest = math.huge
-						for _, at in ipairs(officer_positions) do
-							nearest = math.min(nearest, dist(dx, dy, dz, at.x, at.y, at.z))
-						end
-						if nearest <= radius then
-							-- Same proven door-system flags request used by BHM's vault
-							-- opener and VISE Open Access: clear lock bit 1 (mask=1,value=0).
+			local ok_pos, found_pos, dx, dy, dz = pcall(vise.native.call,
+				SLOW.N_DOOR_GET_POS[1], SLOW.N_DOOR_GET_POS[2], door_id)
+			if ok_pos and found_pos == true and type(dx) == "number" and type(dy) == "number" and type(dz) == "number" then
+				local nearest = math.huge
+				for _, at in ipairs(officer_positions) do
+					nearest = math.min(nearest, dist(dx, dy, dz, at.x, at.y, at.z))
+				end
+				if nearest <= radius and not Z.door_unlock_requested[door_id] then
+					local ok_info, found_info, flags = pcall(vise.native.call,
+						SLOW.N_DOOR_GET_INFO[1], SLOW.N_DOOR_GET_INFO[2], door_id)
+					if ok_info and found_info == true and type(flags) == "number" then
+						local is_locked = flags % 2 == 1
+						local is_permanent = flags == 0x01000001
+						local is_broken = bit32.band(flags, 0x280000) == 0x80000
+						if not is_locked then
+							Z.door_unlock_requested[door_id] = true
+						elseif not is_permanent and not is_broken then
+							-- Same door-system lock-bit override used by BHM's vault opener.
 							local ok_unlock, unlock_err = pcall(vise.native.call,
 								N.DOOR_FLAGS[1], N.DOOR_FLAGS[2], door_id, true, 1, 0, 0)
 							if ok_unlock then
@@ -2856,15 +2868,18 @@ local function zone_unlock_doors_for_officers(Z: any): ()
 							else
 								log_("[bhm] responding officer door unlock failed bank=" .. tostring(Z.i) .. " door=" .. door_id .. ": " .. tostring(unlock_err))
 							end
+						else
+							Z.door_unlock_requested[door_id] = true
 						end
 					end
 				end
 			end
 		end
 	end
+	Z.door_scan_index = last + 1
 	if unlocked_now > 0 then
-		log_(string.format("[bhm] officer door scan bank=%d unlocked=%d radius=%.1fm",
-			Z.i, unlocked_now, radius))
+		log_(string.format("[bhm] officer door scan bank=%d unlocked=%d radius=%.1fm batch=%d",
+			Z.i, unlocked_now, radius, batch))
 	end
 end
 
