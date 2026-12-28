@@ -2,7 +2,7 @@
 -- Copyright (c) 2026 the Bank Heist Mod authors. MIT License (see LICENSE). Needs VISE 0.6.0; the vault alarm hook is bhm-alarm-guard.asi.
 
 local RELEASE = true
-local MOD_VERSION = "1.0.9"
+local MOD_VERSION = "1.0.10"
 
 local CFG = {
 	dev_keys = false, -- Ctrl+Numpad set-up keys and Ctrl+arrow drill nudges (for mapping)
@@ -2608,8 +2608,6 @@ SLOW.N_CREATE_VEHICLE_TRACKED = { "VISE::_CREATE_VEHICLE_TRACKED", "u64,v3,f32->
 SLOW.N_CREATE_PED_TRACKED = { "VISE::_CREATE_PED_TRACKED", "u64,v3,f32->u32" }
 SLOW.N_CREATE_RESULT = { "VISE::_CREATE_RESULT", "u32->i32,h" }
 SLOW.N_CREATE_RELEASE = { "VISE::_CREATE_RELEASE", "u32->" }
--- Apply the exact VISE Menu Buffalo preset after creating the real GTA VI Buffalo model.
-SLOW.N_APPLY_VEHICLE_PRESET = { "VEHICLE::_APPLY_VEHICLE_PRESET_BY_HASH", "h,u32->" }
 -- GTA VI 1.0.2.1: police look/siren are a vehicle preset plus emergency-siren state.
 -- SET_VEHICLE_SIREN is not the GTA V equivalent in this build.
 SLOW.N_APPLY_VEHICLE_PRESET = { "0x6641A3E95C5A9BCF", "h,u32->" }
