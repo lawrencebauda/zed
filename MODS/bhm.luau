@@ -5004,21 +5004,24 @@ vise.on_tick(function(dt: number)
 						end
 					end
 				end
-				-- 2D radius only so approaching from >15m above/below still triggers
+				-- 2D radius only so approaching from >15m above/below still triggers.
+				-- A pending timer-expiry evacuation must not run merely because the
+				-- player enters the bank/red-zone area: wait for the native bank alarm
+				-- to be confirmed AND for the player to leave this red-zone radius.
 				local within = math.sqrt((x - Z.x) ^ 2 + (y - Z.y) ^ 2) <= Z.r
-				if SLOW.panic_pending[Z.i] then
+				if SLOW.panic_pending[Z.i] and Z.site_alarm_triggered and not within then
 					local bank = VAULTS[Z.i]
 					if bank then
 						SLOW.panic_pending[Z.i] = nil
-						-- Civilian behavior is based on the player's bank-interior
-						-- position, never merely their position inside the red-zone radius.
+						-- The alarm has already fired and the player has left the
+						-- red zone. Classify their actual bank-interior position.
 						local player_inside_bank = SLOW.in_bank(bank, x, y, z)
 						SLOW.panic_contained[Z.i] = player_inside_bank
 						SLOW.panic_bank_npcs(Z.i, bank, player_inside_bank, false)
 						if player_inside_bank then
-							log_(string.format("bank NPC response: timer expired inside bank; 50%% civilian flee/cower split at bank %d", Z.i))
+							log_(string.format("bank NPC response: confirmed alarm; timer expired with player inside bank; 50%% civilian flee/cower split at bank %d", Z.i))
 						else
-							log_(string.format("bank NPC response: timer expired outside bank; all civilians evacuate at bank %d", Z.i))
+							log_(string.format("bank NPC response: confirmed alarm; timer expired outside bank; all civilians evacuate at bank %d", Z.i))
 						end
 					end
 				end
