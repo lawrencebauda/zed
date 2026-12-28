@@ -3509,7 +3509,7 @@ local function zone_spawn_helicopter(Z: any, player_ped: any, step: number): ()
 			return
 		end
 		Z.helicopter = { vehicle_req = req, sx = sx, sy = sy, sz = sz, heading = angle + math.pi,
-				patrol_timer = 0.0, flight_mode = nil, target_ped = nil, suspicion = 0.0, spotted = false, report_cooldown = 0.0 }
+				patrol_timer = 0.0, flight_mode = nil, target_ped = nil, suspicion = 0.0, spotted = false, report_cooldown = 0.0, wanted_lost_timer = 0.0 }
 		log_("[bhm] Buzzard async vehicle spawn requested for bank " .. tostring(Z.i) .. " at " .. string.format("(%.1f, %.1f, %.1f)", sx, sy, sz))
 		return
 	end
@@ -3594,39 +3594,54 @@ local function zone_spawn_helicopter(Z: any, player_ped: any, step: number): ()
 	end
 	local wanted = 0
 	if player_ped and zone_entity_exists(player_ped) then wanted = tonumber(nat(N.GET_WANTED, player_ped)) or 0 end
-	-- Wanted players are recognized by the patrol once they enter its configured detection radius.
-	-- Do not require HAS_CLEAR_LOS here: the seated pilot/airframe LOS native can return false
-	-- for a valid visible target, which previously meant shooting the helicopter was the only trigger.
+	-- Recognition is a latched state, not a one-frame mirror of wanted stars.
+	-- GTA VI can briefly drop/rebuild the wanted state during dispatch hand-off; immediately
+	-- clearing spotted here caused orbit -> chase -> orbit -> chase task thrashing.
+	local dt = math.max(0.0, tonumber(step) or 0.0)
 	H.suspicion = tonumber(H.suspicion) or 0.0
-	H.report_cooldown = math.max(0.0, (H.report_cooldown or 0.0) - math.max(0.0, step or 0.0))
-	if wanted <= 0 then
-		H.suspicion, H.spotted = 0.0, false
-	elseif not H.spotted and player_ped and zone_entity_exists(player_ped) then
+	H.report_cooldown = math.max(0.0, (H.report_cooldown or 0.0) - dt)
+	H.wanted_lost_timer = tonumber(H.wanted_lost_timer) or 0.0
+	local player_valid = player_ped ~= nil and zone_entity_exists(player_ped)
+	if wanted > 0 then
+		H.wanted_lost_timer = 0.0
+	elseif H.spotted then
+		H.wanted_lost_timer = H.wanted_lost_timer + dt
+		-- Keep the native chase task through short wanted-level transitions. Only
+		-- return to patrol after a sustained clean state, not a transient zero-star tick.
+		if H.wanted_lost_timer >= 8.0 then
+			H.spotted, H.suspicion, H.wanted_lost_timer = false, 0.0, 0.0
+			H.target_ped = nil
+		end
+	else
+		H.suspicion = 0.0
+	end
+	if wanted > 0 and not H.spotted and player_valid then
 		local hx, hy, hz = nat(N.GET_ENTITY_COORDS, H.vehicle, true)
 		local px, py, pz = nat(N.GET_ENTITY_COORDS, player_ped, true)
 		local sight_range = math.max(50.0, tonumber(CFG.zone_helicopter_sight_range) or 450.0)
-		local in_range = type(hx) == "number" and type(px) == "number"
+		local in_range = type(hx) == "number" and type(hy) == "number" and type(hz) == "number"
+			and type(px) == "number" and type(py) == "number" and type(pz) == "number"
 			and dist(hx, hy, hz, px, py, pz) <= sight_range
 		if in_range then
-			H.suspicion = math.min(tonumber(CFG.zone_helicopter_suspicion_seconds) or 1.5,
-				H.suspicion + math.max(0.0, step or 0.0))
+			H.suspicion = math.min(tonumber(CFG.zone_helicopter_suspicion_seconds) or 1.5, H.suspicion + dt)
 		else
-			H.suspicion = math.max(0.0, H.suspicion - math.max(0.0, step or 0.0) * 2.0)
+			H.suspicion = math.max(0.0, H.suspicion - dt * 2.0)
 		end
 		local threshold = math.max(0.25, tonumber(CFG.zone_helicopter_suspicion_seconds) or 1.5)
 		if H.suspicion >= threshold and H.report_cooldown <= 0.0 then
 			local player_index = tonumber(nat(N.PLAYER_ID)) or 0
 			local ok_report, report_err = pcall(vise.native.call, N.REPORT_POLICE_SPOTTED_PLAYER[1], N.REPORT_POLICE_SPOTTED_PLAYER[2], player_ped, player_index)
 			if ok_report then
-				H.spotted, H.suspicion, H.report_cooldown = true, threshold, 5.0
-				log_(string.format("[bhm] helicopter recognized wanted player by range; native police-spotted report sent bank=%d", Z.i))
+				H.spotted, H.suspicion, H.report_cooldown, H.wanted_lost_timer = true, threshold, 5.0, 0.0
+				log_(string.format("[bhm] helicopter recognition locked; native police-spotted report sent; chase handoff next; bank=%d", Z.i))
 			else
 				H.report_cooldown = 2.0
 				log_("[bhm] helicopter witness report failed: " .. tostring(report_err))
 			end
 		end
 	end
-	local desired_mode = (wanted > 0 and H.spotted) and "native_chase" or "orbit"
+	local chase_active = H.spotted and player_valid and (wanted > 0 or H.wanted_lost_timer < 8.0)
+	local desired_mode = chase_active and "native_chase" or "orbit"
 	-- Issue native chase handoff once; do not overwrite the game's autonomous flight task each tick.
 	if H.flight_mode ~= desired_mode or (desired_mode == "native_chase" and H.target_ped ~= player_ped) then
 		if not zone_helicopter_task(Z, H, player_ped, wanted) then
