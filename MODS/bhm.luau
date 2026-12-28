@@ -2608,6 +2608,8 @@ SLOW.N_CREATE_VEHICLE_TRACKED = { "VISE::_CREATE_VEHICLE_TRACKED", "u64,v3,f32->
 SLOW.N_CREATE_PED_TRACKED = { "VISE::_CREATE_PED_TRACKED", "u64,v3,f32->u32" }
 SLOW.N_CREATE_RESULT = { "VISE::_CREATE_RESULT", "u32->i32,h" }
 SLOW.N_CREATE_RELEASE = { "VISE::_CREATE_RELEASE", "u32->" }
+-- Apply the exact VISE Menu Buffalo preset after creating the real GTA VI Buffalo model.
+SLOW.N_APPLY_VEHICLE_PRESET = { "VEHICLE::_APPLY_VEHICLE_PRESET_BY_HASH", "h,u32->" }
 -- GTA VI 1.0.2.1: police look/siren are a vehicle preset plus emergency-siren state.
 -- SET_VEHICLE_SIREN is not the GTA V equivalent in this build.
 SLOW.N_APPLY_VEHICLE_PRESET = { "0x6641A3E95C5A9BCF", "h,u32->" }
@@ -2625,8 +2627,10 @@ SLOW.N_GET_CLOSEST_VEHICLE_NODE = { "PATH::GET_CLOSEST_VEHICLE_NODE_WITH_HEADING
 SLOW.N_ADD_BLIP_FOR_ENTITY = { "MAP::ADD_BLIP_FOR_ENTITY", "h->i32" }
 SLOW.N_SET_BLIP_COLOUR = { "MAP::SET_BLIP_COLOUR", "buf,i32->" }
 
--- GTA VI uses a 64-bit MurmurHash model key, not the 32-bit preset/joaat.
-local CRUISER_MODELS = { "0x000000001FD2CC6C" } -- VISE Menu: buffalo; fixed model, no variant rotation
+-- GTA VI model keys are 64-bit MM3-64 values. The VISE Menu Buffalo preset ID
+-- (0x1FD2CC6C) is NOT a vehicle model key; Buffalo's actual model key is 0x4A107770FE63D53A.
+local CRUISER_MODELS = { "0x4A107770FE63D53A" } -- buffalo
+local CRUISER_PRESET = 0x1FD2CC6C -- exact VISE Menu preset: "buffalo:0x1FD2CC6C"
 local COP_PED_MODELS = {
 	"0x905A787467808668", -- s_m_x_vc_policedispatch_00
 	"0xD7514B926F90F07D", -- s_f_x_vc_policedispatch_00
@@ -2834,11 +2838,18 @@ local function zone_spawn_cruiser(Z: any, player_ped: unknown, step: number): ()
 	if P then
 		if not P.vehicle then
 			local status, entity = tracked_poll(P.vehicle_req)
-			if status == "failed" then zone_spawn_fail(Z, "vehicle request rejected (model=0x1FD2CC6C; request result state=3)") return end
+			if status == "failed" then zone_spawn_fail(Z, "vehicle model rejected (buffalo MM3-64=0x4A107770FE63D53A; request result state=3)") return end
 			if status == "ready" then
 				P.vehicle, P.vehicle_req = entity, nil
-				-- Fixed VISE Menu Buffalo model: do not cycle police presets/variants.
-				log_("[bhm] spawned fixed VISE Buffalo model 0x1FD2CC6C")
+				-- Apply the requested VISE Menu preset to the correctly spawned Buffalo model.
+				local preset_ok, preset_err = pcall(vise.native.call,
+					SLOW.N_APPLY_VEHICLE_PRESET[1], SLOW.N_APPLY_VEHICLE_PRESET[2],
+					P.vehicle, CRUISER_PRESET)
+				if not preset_ok then
+					log_("[bhm] Buffalo preset application failed: " .. tostring(preset_err))
+				else
+					log_("[bhm] Buffalo model spawned; VISE preset 0x1FD2CC6C applied")
+				end
 				-- GTA VI's emergency siren state drives the flashing emergency lights.
 				pcall(vise.native.call, SLOW.N_MUTE_SIRENS[1], SLOW.N_MUTE_SIRENS[2], P.vehicle, false)
 				pcall(vise.native.call, SLOW.N_SET_SPECIAL_LIGHTS[1], SLOW.N_SET_SPECIAL_LIGHTS[2], P.vehicle, true)
@@ -2918,7 +2929,7 @@ local function zone_spawn_cruiser(Z: any, player_ped: unknown, step: number): ()
 	local ok_req, req = pcall(vise.native.call, SLOW.N_CREATE_VEHICLE_TRACKED[1], SLOW.N_CREATE_VEHICLE_TRACKED[2],
 		vehicle_model, sx, sy, sz, heading)
 	if not ok_req or type(req) ~= "number" or req == 0 then
-		zone_spawn_fail(Z, "VISE::_CREATE_VEHICLE_TRACKED refused request; model=0x1FD2CC6C; result="
+		zone_spawn_fail(Z, "VISE::_CREATE_VEHICLE_TRACKED refused Buffalo model 0x4A107770FE63D53A; result="
 			.. tostring(req))
 		return
 	end
