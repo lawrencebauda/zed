@@ -2,7 +2,7 @@
 -- Copyright (c) 2026 the Bank Heist Mod authors. MIT License (see LICENSE). Needs VISE 0.6.0; the vault alarm hook is bhm-alarm-guard.asi.
 
 local RELEASE = true
-local MOD_VERSION = "1.0.12"
+local MOD_VERSION = "1.0.13"
 
 local CFG = {
 	dev_keys = false, -- Ctrl+Numpad set-up keys and Ctrl+arrow drill nudges (for mapping)
