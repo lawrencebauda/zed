@@ -2618,19 +2618,6 @@ local function is_bank_security_ped(ped): boolean
 	end
 	return false
 end
--- These two bank-specific guard models must remain entirely under GTA VI's native AI.
--- BHM must never clear, replace, freeze, alert, or assign tasks to either model.
-local NATIVE_BANK_GUARD_MODELS = {
-	"0x19C1DCF503E4D576", -- s_f_x_aa_securityguardbank_00
-	"0x7A0560E1931C1ECE", -- s_m_x_aa_securityguardbank_00
-}
-local function is_native_bank_guard_ped(ped): boolean
-	local model = nat(N.GET_ENTITY_MODEL, ped)
-	for _, guard_model in ipairs(NATIVE_BANK_GUARD_MODELS) do
-		if model_hash_matches(model, guard_model) then return true end
-	end
-	return false
-end
 local function is_bank_authorized_ped(ped): boolean
 	if is_bhm_response_officer(ped) or is_bank_security_ped(ped) then return true end
 	local model = nat(N.GET_ENTITY_MODEL, ped)
@@ -2672,10 +2659,8 @@ function SLOW.panic_bank_npcs(vi: number, v, contained: boolean?, random_split: 
 	local queued = 0
 	local security_queued = 0
 	for _, npc in ipairs(peds) do
-		-- Hard exclusion first: these bank-specific guards retain the game's own
-		-- alarm/combat/guard AI. BHM never queues or changes their tasks.
-		if npc ~= me and vise.native.handle_valid(npc) and not is_native_bank_guard_ped(npc)
-			and not is_bhm_response_officer(npc) and not is_bank_security_ped(npc) then
+		if npc ~= me and vise.native.handle_valid(npc) and not is_bhm_response_officer(npc)
+			and not is_bank_security_ped(npc) then -- guards keep native behaviour
 			local is_player = nat(N.IS_PED_A_PLAYER, npc) == true
 			if not is_player then
 				local px, py, pz = nat(N.GET_ENTITY_COORDS, npc, true)
@@ -2722,7 +2707,7 @@ function SLOW.panic_bank_npcs(vi: number, v, contained: boolean?, random_split: 
 		end
 	end
 	SLOW.panic_total = SLOW.panic_total + queued
-	log_(string.format("bank panic: queued %d civilian/responder NPC(s); %d bank security guard(s) left to native AI; %s at bank %d (%d live peds)",
+	log_(string.format("bank panic: queued %d interior NPC(s), %d securityguardbank guard(s); %s at bank %d (%d live peds)",
 		queued, security_queued, contained == true and "50/50 civilian panic response" or "civilian evacuation", vi, #peds))
 end
 
@@ -2733,7 +2718,6 @@ function SLOW.panic_evacuate_remaining(vi: number, v): ()
 	SLOW.panic_civilians[vi] = SLOW.panic_civilians[vi] or {}
 	for _, npc in ipairs(peds) do
 		if npc ~= player() and vise.native.handle_valid(npc)
-			and not is_native_bank_guard_ped(npc)
 			and nat(N.IS_PED_A_PLAYER, npc) ~= true and not is_bank_authorized_ped(npc) then
 			local px, py, pz = nat(N.GET_ENTITY_COORDS, npc, true)
 			if type(px) == "number" and dist(px, py, pz, v.door.x, v.door.y, v.door.z) <= 35.0
@@ -2799,8 +2783,7 @@ vise.on_tick(function(_dt: number)
 								local px, py, pz = nat(N.GET_ENTITY_COORDS, ped, true)
 								if type(px) == "number" and dist(px, py, pz, bank.door.x, bank.door.y, bank.door.z) <= 35.0
 									and npc_in_bank_interior(bank_index, bank, px, py, pz) then
-									if not is_native_bank_guard_ped(ped)
-										and not is_bank_authorized_ped(ped) and not handled[ped] then
+									if not is_bank_authorized_ped(ped) and not handled[ped] then
 										handled[ped] = true
 										local hold_position = SLOW.panic_contained[bank_index] == true and math.random() >= 0.5
 										table.insert(SLOW.panic_queue, { ped = ped, x = bank.door.x, y = bank.door.y, z = bank.door.z, bank = bank_index, police = false, hold = hold_position })
@@ -2819,9 +2802,7 @@ vise.on_tick(function(_dt: number)
 	while #queue > 0 and processed < 8 do
 		local item = table.remove(queue, 1)
 		processed += 1
-		-- Last-line safety gate: never let a queued entry override native bank-guard AI.
-		if vise.native.handle_valid(item.ped) and nat(N.ENTITY_EXISTS, item.ped) == true
-			and not is_native_bank_guard_ped(item.ped) then
+		if vise.native.handle_valid(item.ped) and nat(N.ENTITY_EXISTS, item.ped) == true then
 			local ok, err
 			if item.security then
 				-- Bank security must never take the civilian flee/movement path.
