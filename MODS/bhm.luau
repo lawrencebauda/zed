@@ -2566,19 +2566,16 @@ SLOW.panic_security = SLOW.panic_security or {}
 SLOW.panic_pending = SLOW.panic_pending or {}
 SLOW.panic_contained = SLOW.panic_contained or {}
 SLOW.panic_sweep_t = SLOW.panic_sweep_t or 0.0
--- The ped-list model name for bank security is "securityguardbank".
--- Resolve it through VISE's JOAAT helper so the model check is exact.
-local BANK_SECURITY_MODEL = j32("securityguardbank")
--- Other common security/armoured-guard models used around bank interiors.
--- Keep these out of the civilian evacuation path as well.
+-- GTA VI ped models use 64-bit MM3-64 keys, not JOAAT32 hashes.
+-- Values are MurmurHash3_x64_128 low64(name, seed=0), lowercase names.
 local BANK_SECURITY_MODELS = {
-	BANK_SECURITY_MODEL,
-	j32("s_m_m_security_01"),
-	j32("s_m_y_security_01"),
-	j32("s_m_m_highsec_01"),
-	j32("s_m_m_highsec_02"),
-	j32("s_m_m_armoured_01"),
-	j32("s_m_m_armoured_02"),
+	"0x8FFBBFD05DAAE6CD", -- securityguardbank
+	"0x5CD6207BE53216C3", -- s_m_m_security_01
+	"0x7B7E7845BDA659C3", -- s_m_y_security_01
+	"0x7CF36B0543804535", -- s_m_m_highsec_01
+	"0x1EDEA14840CE7661", -- s_m_m_highsec_02
+	"0x75734C36FDA8B3D8", -- s_m_m_armoured_01
+	"0xD6E2FB1C008C75D7", -- s_m_m_armoured_02
 }
 local function is_bhm_response_officer(ped): boolean
 	for _, Z in pairs(SLOW.heist.zones or {}) do
@@ -2591,28 +2588,26 @@ end
 
 -- Bank police model whitelist; BHM-spawned response officers are separately tracked.
 local BANK_COP_MODELS = {
-	j32("s_m_y_cop_01"),
-	j32("s_f_y_cop_01"),
-	j32("s_m_y_cop_02"),
-	j32("s_m_y_hwaycop_01"),
-	j32("s_m_y_sheriff_01"),
-	j32("s_f_y_sheriff_01"),
-	j32("s_m_y_ranger_01"),
-	j32("s_m_y_swat_01"),
-	j32("s_m_y_cop_traffic_01"),
-	j32("police"),
+	"0x7C95F9DBF708E16F", -- s_m_y_cop_01
+	"0x11A40EB61C45B645", -- s_f_y_cop_01
+	"0x993CAB9CC73F3743", -- s_m_y_cop_02
+	"0xAB963A4AC508F173", -- s_m_y_hwaycop_01
+	"0x60793D4023042185", -- s_m_y_sheriff_01
+	"0x11BA88D81E87247E", -- s_f_y_sheriff_01
+	"0xF2FE7ADC88529D26", -- s_m_y_ranger_01
+	"0x17E21731D0DD3F4B", -- s_m_y_swat_01
+	"0xC991712C93ACF02B", -- s_m_y_cop_traffic_01
+	"0xB1A8EE377AEDB639", -- police
 }
--- GET_ENTITY_MODEL is declared as u64, so VISE returns a hex string.
--- Normalize it before comparing with the 32-bit JOAAT model-name hashes.
+-- GET_ENTITY_MODEL returns the full 64-bit model key as a hex string.
+-- Compare all 64 bits; a 32-bit JOAAT comparison silently misses GTA VI peds.
 local function model_hash_matches(model: any, expected: any): boolean
-	if type(expected) ~= "number" then return false end
-	if type(model) == "number" then return model == expected end
-	if type(model) ~= "string" then return false end
-	local hex = string.upper(model):gsub("^0X", "")
-	if hex == "" or not string.match(hex, "^[0-9A-F]+$") then return false end
-	local expected_hex = string.format("%08X", expected % 4294967296)
-	if #hex < 8 then hex = string.rep("0", 8 - #hex) .. hex end
-	return string.sub(hex, -8) == expected_hex
+	if type(model) ~= "string" or type(expected) ~= "string" then return false end
+	local actual_hex = string.upper(model):gsub("^0X", "")
+	local expected_hex = string.upper(expected):gsub("^0X", "")
+	return #actual_hex == 16 and #expected_hex == 16
+		and string.match(actual_hex, "^[0-9A-F]+$") ~= nil
+		and actual_hex == expected_hex
 end
 local function is_bank_security_ped(ped): boolean
 	local model = nat(N.GET_ENTITY_MODEL, ped)
