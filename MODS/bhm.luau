@@ -2669,6 +2669,26 @@ local function evac_scan_seed(bank_index: number, v: any, x: number, y: number, 
 	evac_add_candidate(bank_index, v, seed)
 end
 
+local function evac_scan_active_zone(bank_index: number): ()
+	local Z = SLOW.heist and SLOW.heist.zones and SLOW.heist.zones[bank_index]
+	local v = VAULTS[bank_index]
+	if not Z or not v then return end
+	-- Tile the full active red-zone footprint with overlapping 55 m searches.
+	-- This catches civilians who re-enter from any side, not only near the bank.
+	local radius = math.max(0.0, Z.r or 0.0) * 0.68
+	local offsets = {
+		{ 0.0, 0.0 }, { radius, 0.0 }, { -radius, 0.0 },
+		{ 0.0, radius }, { 0.0, -radius },
+		{ radius * 0.7071, radius * 0.7071 },
+		{ -radius * 0.7071, radius * 0.7071 },
+		{ radius * 0.7071, -radius * 0.7071 },
+		{ -radius * 0.7071, -radius * 0.7071 },
+	}
+	for _, offset in ipairs(offsets) do
+		evac_scan_seed(bank_index, v, Z.x + offset[1], Z.y + offset[2], Z.z)
+	end
+end
+
 local function evac_scan_bank(bank_index: number): ()
 	local v = VAULTS[bank_index]
 	local E = SLOW.evac[bank_index]
@@ -2716,6 +2736,7 @@ function SLOW.evac_tick(dt: number): ()
 					E.scan_left = math.max(0.0, E.scan_left - step)
 				end
 				evac_scan_bank(bank_index)
+				if redzone_active then evac_scan_active_zone(bank_index) end
 			end
 			for ped, state in pairs(E.peds) do
 				if not evac_valid_ped(ped) or evac_is_exempt(ped) then
