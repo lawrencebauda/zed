@@ -2554,6 +2554,9 @@ end
 SLOW.panic_started = SLOW.panic_started or {}
 SLOW.panic_queue = SLOW.panic_queue or {}
 SLOW.panic_total = SLOW.panic_total or 0
+-- The ped-list model name for bank security is "securityguardbank".
+-- Resolve it through VISE's JOAAT helper so the model check is exact.
+local BANK_SECURITY_MODEL = j32("securityguardbank")
 local function is_bhm_response_officer(ped): boolean
 	for _, Z in pairs(SLOW.heist.zones or {}) do
 		for _, officer in ipairs(Z.cops or {}) do
@@ -2593,6 +2596,7 @@ function SLOW.panic_bank_npcs(vi: number, v): ()
 	SLOW.panic_started[vi] = true
 	local me = player()
 	local queued = 0
+	local security_queued = 0
 	for _, npc in ipairs(peds) do
 		if npc ~= me and vise.native.handle_valid(npc) and not is_bhm_response_officer(npc) then
 			local is_player = nat(N.IS_PED_A_PLAYER, npc) == true
@@ -2600,19 +2604,23 @@ function SLOW.panic_bank_npcs(vi: number, v): ()
 				local px, py, pz = nat(N.GET_ENTITY_COORDS, npc, true)
 				if type(px) == "number" and dist(px, py, pz, v.door.x, v.door.y, v.door.z) <= 35.0
 					and npc_in_bank_interior(vi, v, px, py, pz) then
-					-- Every ped inside the bank interior is protected from the native alarm's
-					-- panic response. The game does not expose a reliable security-guard
-					-- discriminator for every bank population/model, so group/weapon checks
-					-- can miss unarmed guards. Hold all interior occupants in an alert posture
-					-- rather than risk assigning TASK_FLEE_COORD to a bank security guard.
-					table.insert(SLOW.panic_queue, { ped = npc, x = v.door.x, y = v.door.y, z = v.door.z, bank = vi, police = true })
+					local model = nat(N.GET_ENTITY_MODEL, npc)
+					local is_security = type(model) == "number" and model == BANK_SECURITY_MODEL
+					-- Security guards are explicitly identified by the ped-list model.
+					-- Keep all other interior occupants on the existing non-flee alert
+					-- posture too, so no bank NPC is accidentally sent running.
+					table.insert(SLOW.panic_queue, {
+						ped = npc, x = v.door.x, y = v.door.y, z = v.door.z,
+						bank = vi, police = true, security = is_security
+					})
 					queued += 1
+					if is_security then security_queued += 1 end
 				end
 			end
 		end
 	end
 	SLOW.panic_total = SLOW.panic_total + queued
-	log_(string.format("bank panic: queued %d interior NPC(s) at bank %d from %d live peds (all bank occupants held alert; no interior flee tasks)", queued, vi, #peds))
+	log_(string.format("bank panic: queued %d interior NPC(s), including %d securityguardbank guard(s), at bank %d from %d live peds; no interior flee tasks", queued, security_queued, vi, #peds))
 end
 
 vise.on_tick(function(_dt: number)
@@ -2628,9 +2636,13 @@ vise.on_tick(function(_dt: number)
 				ok, err = pcall(vise.native.call, N.TASK_GUARD_CURRENT_POSITION[1], N.TASK_GUARD_CURRENT_POSITION[2],
 					item.ped, 8.0, 20.0, true)
 				if ok then
-					log_("bank panic: native bank officer alerted and holding position at bank " .. tostring(item.bank))
+					if item.security then
+						log_("bank panic: securityguardbank guard alerted and holding defensive position at bank " .. tostring(item.bank))
+					else
+						log_("bank panic: native bank occupant alerted and holding position at bank " .. tostring(item.bank))
+					end
 				else
-					log_("bank panic: could not alert native bank officer at bank " .. tostring(item.bank) .. ": " .. tostring(err))
+					log_("bank panic: could not alert bank occupant at bank " .. tostring(item.bank) .. ": " .. tostring(err))
 				end
 			else
 				ok, err = pcall(vise.native.call, N.TASK_FLEE_COORD[1], N.TASK_FLEE_COORD[2],
@@ -2642,7 +2654,7 @@ vise.on_tick(function(_dt: number)
 		end
 	end
 	if processed > 0 and #queue == 0 then
-		log_(string.format("bank panic: issued flee tasks; %d NPC(s) processed", SLOW.panic_total))
+		log_(string.format("bank panic: alert/hold tasks processed for %d interior NPC(s); no flee tasks issued", SLOW.panic_total))
 	end
 end)
 
