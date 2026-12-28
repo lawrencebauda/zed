@@ -2,7 +2,7 @@
 -- Copyright (c) 2026 the Bank Heist Mod authors. MIT License (see LICENSE). Needs VISE 1.2.0; the vault alarm hook is bhm-alarm-guard.asi.
 
 local RELEASE = true
-local MOD_VERSION = "1.0.20"
+local MOD_VERSION = "1.0.21"
 
 local CFG = {
 	dev_keys = false, -- Ctrl+Numpad set-up keys and Ctrl+arrow drill nudges (for mapping)
@@ -2554,27 +2554,37 @@ end
 -- to this bank interior, then issue flee-from-alarm tasks in small tick batches.
 SLOW.panic_started = SLOW.panic_started or {}
 SLOW.panic_queue = SLOW.panic_queue or {}
+SLOW.panic_queue_head = SLOW.panic_queue_head or 1
 SLOW.panic_total = SLOW.panic_total or 0
 SLOW.panic_arrivals = SLOW.panic_arrivals or {}
 SLOW.panic_civilians = SLOW.panic_civilians or {}
 SLOW.panic_pending = SLOW.panic_pending or {}
 SLOW.panic_sweep_t = SLOW.panic_sweep_t or 0.0
+-- GTA VI ped model keys use MM3-64 (MurmurHash3 x64_128 low 64), not JOAAT32.
 -- Bank security guard ped models (future reference):
--- s_f_x_aa_securityguardbank_00
--- s_m_x_aa_securityguardbank_00
--- Both models are explicitly exempt from civilian evacuation and treated as
--- authorized bank defenders by the alarm response.
-local BANK_SECURITY_MODELS = {
-	j32("s_f_x_aa_securityguardbank_00"),
-	j32("s_m_x_aa_securityguardbank_00"),
-}
-local function is_bank_security_ped(ped): boolean
-	local model = nat(N.GET_ENTITY_MODEL, ped)
-	if type(model) ~= "number" then return false end
-	for _, security_model in ipairs(BANK_SECURITY_MODELS) do
-		if model == security_model then return true end
+-- s_f_x_aa_securityguardbank_00 = 0x19C1DCF503E4D576
+-- s_m_x_aa_securityguardbank_00 = 0x7A0560E1931C1ECE
+local BANK_SECURITY_MODELS = { "0x19C1DCF503E4D576", "0x7A0560E1931C1ECE" }
+local function normalize_model_key(model: any): string?
+	if type(model) == "string" then
+		local key = string.upper(model)
+		if string.sub(key, 1, 2) ~= "0X" then key = "0x" .. key end
+		return key
+	elseif type(model) == "number" then
+		return string.upper(string.format("0x%016X", model))
+	end
+	return nil
+end
+local function is_model_key_in_list(model: any, models: { string }): boolean
+	local key = normalize_model_key(model)
+	if not key then return false end
+	for _, candidate in ipairs(models) do
+		if key == candidate then return true end
 	end
 	return false
+end
+local function is_bank_security_ped(ped): boolean
+	return is_model_key_in_list(nat(N.GET_ENTITY_MODEL, ped), BANK_SECURITY_MODELS)
 end
 local function is_bhm_response_officer(ped): boolean
 	for _, Z in pairs(SLOW.heist.zones or {}) do
@@ -2587,26 +2597,21 @@ end
 
 -- Bank police model whitelist; BHM-spawned response officers are separately tracked.
 local BANK_COP_MODELS = {
-	j32("s_m_y_cop_01"),
-	j32("s_f_y_cop_01"),
-	j32("s_m_y_cop_02"),
-	j32("s_m_y_hwaycop_01"),
-	j32("s_m_y_sheriff_01"),
-	j32("s_f_y_sheriff_01"),
-	j32("s_m_y_ranger_01"),
-	j32("s_m_y_swat_01"),
-	j32("s_m_y_cop_traffic_01"),
-	j32("police"),
+	"0x7C95F9DBF708E16F", -- s_m_y_cop_01
+	"0x11A40EB61C45B645", -- s_f_y_cop_01
+	"0x993CAB9CC73F3743", -- s_m_y_cop_02
+	"0xAB963A4AC508F173", -- s_m_y_hwaycop_01
+	"0x60793D4023042185", -- s_m_y_sheriff_01
+	"0x11BA88D81E87247E", -- s_f_y_sheriff_01
+	"0xF2FE7ADC88529D26", -- s_m_y_ranger_01
+	"0x17E21731D0DD3F4B", -- s_m_y_swat_01
+	"0xC991712C93ACF02B", -- s_m_y_cop_traffic_01
+	"0xB1A8EE377AEDB639", -- police
 }
 local function is_bank_authorized_ped(ped): boolean
 	if is_bhm_response_officer(ped) then return true end
 	if is_bank_security_ped(ped) then return true end
-	local model = nat(N.GET_ENTITY_MODEL, ped)
-	if type(model) ~= "number" then return false end
-	for _, cop_model in ipairs(BANK_COP_MODELS) do
-		if model == cop_model then return true end
-	end
-	return false
+	return is_model_key_in_list(nat(N.GET_ENTITY_MODEL, ped), BANK_COP_MODELS)
 end
 
 local function npc_in_bank_interior(vi: number, v, x: number, y: number, z: number): boolean
@@ -2736,29 +2741,35 @@ vise.on_tick(function(_dt: number)
 	end
 	local queue = SLOW.panic_queue
 	local processed = 0
-	while #queue > 0 and processed < 8 do
-		local item = table.remove(queue, 1)
+	local head = SLOW.panic_queue_head or 1
+	while head <= #queue and processed < 8 do
+		local item = queue[head]
+		queue[head] = false
+		head += 1
 		processed += 1
-		if vise.native.handle_valid(item.ped) and nat(N.ENTITY_EXISTS, item.ped) == true then
+		if item and vise.native.handle_valid(item.ped) and nat(N.ENTITY_EXISTS, item.ped) == true then
 			local ok, err
 			if item.police then
-				-- First move each NPC to its own nearby point; a later tick converts
-				-- that individual destination into a defensive hold position.
+				local sx, sy, sz = nat(N.GET_ENTITY_COORDS, item.ped, true)
 				ok, err = pcall(vise.native.call, N.TASK_GO_STRAIGHT_TO_COORD[1], N.TASK_GO_STRAIGHT_TO_COORD[2],
 					item.ped, item.tx, item.ty, item.tz, 1.0, 10000, -1.0, 0.25)
 				if ok then
-					table.insert(SLOW.panic_arrivals, { ped = item.ped, bank = item.bank, security = item.security, tx = item.tx, ty = item.ty, tz = item.tz, age = 0.0 })
+					table.insert(SLOW.panic_arrivals, { ped = item.ped, bank = item.bank, security = item.security,
+						tx = item.tx, ty = item.ty, tz = item.tz, sx = sx, sy = sy, sz = sz, age = 0.0, retries = 0 })
 				else
 					log_("bank panic: unique defensive move failed at bank " .. tostring(item.bank) .. ": " .. tostring(err))
 				end
 			else
 				ok, err = pcall(vise.native.call, N.TASK_FLEE_COORD[1], N.TASK_FLEE_COORD[2],
 					item.ped, item.x, item.y, item.z, 100, -1)
-				if not ok then
-					log_("bank panic: civilian evacuation task failed for bank " .. tostring(item.bank) .. ": " .. tostring(err))
-				end
+				if not ok then log_("bank panic: civilian evacuation task failed for bank " .. tostring(item.bank) .. ": " .. tostring(err)) end
 			end
 		end
+	end
+	SLOW.panic_queue_head = head
+	if head > #queue then
+		SLOW.panic_queue = {}
+		SLOW.panic_queue_head = 1
 	end
 	-- Finish the movement stage independently so the guard task does not cancel
 	-- the walk to each NPC's unique destination.
@@ -2772,15 +2783,28 @@ vise.on_tick(function(_dt: number)
 		else
 			item.age = item.age + (_dt or 0.016)
 			local px, py, pz = nat(N.GET_ENTITY_COORDS, item.ped, true)
-			if type(px) == "number" and (dist(px, py, pz, item.tx, item.ty, item.tz) <= 1.35 or item.age >= 15.0) then
+			local at_target = type(px) == "number" and dist(px, py, pz, item.tx, item.ty, item.tz) <= 1.35
+			local moved = type(px) == "number" and item.sx ~= nil and dist(px, py, pz, item.sx, item.sy, item.sz) >= 0.75
+			if not at_target and item.age >= 3.0 and not moved and (item.retries or 0) < 2 then
+				local retry_ok = pcall(vise.native.call, N.TASK_GO_STRAIGHT_TO_COORD[1], N.TASK_GO_STRAIGHT_TO_COORD[2],
+					item.ped, item.tx, item.ty, item.tz, 1.0, 10000, -1.0, 0.25)
+				item.retries = (item.retries or 0) + 1
+				item.age = 0.0
+				item.sx, item.sy, item.sz = px, py, pz
+				if not retry_ok then log_("bank panic: defensive movement retry failed at bank " .. tostring(item.bank)) end
+			elseif at_target then
 				local ok, err = pcall(vise.native.call, N.TASK_GUARD_CURRENT_POSITION[1], N.TASK_GUARD_CURRENT_POSITION[2],
 					item.ped, 8.0, 20.0, true)
-				if ok then
-					log_(string.format("bank panic: %s reached individual defensive position at bank %s",
-						item.security and "securityguardbank" or "native NPC", tostring(item.bank)))
-				else
-					log_("bank panic: could not set defensive hold at bank " .. tostring(item.bank) .. ": " .. tostring(err))
-				end
+				if ok then log_(string.format("bank panic: %s reached individual defensive position at bank %s",
+					item.security and "securityguardbank" or "native NPC", tostring(item.bank)))
+				else log_("bank panic: could not set defensive hold at bank " .. tostring(item.bank) .. ": " .. tostring(err)) end
+				table.remove(arrivals, i)
+				finalized += 1
+			elseif item.age >= 9.0 then
+				local ok, err = pcall(vise.native.call, N.TASK_GUARD_CURRENT_POSITION[1], N.TASK_GUARD_CURRENT_POSITION[2],
+					item.ped, 8.0, 20.0, true)
+				log_("bank panic: defensive move timed out at bank " .. tostring(item.bank)
+					.. "; holding current position" .. (ok and "" or (": " .. tostring(err))))
 				table.remove(arrivals, i)
 				finalized += 1
 			end
@@ -2978,6 +3002,7 @@ local function zone_spawn_fail(Z: any, why: string): ()
 		tracked_release(P.ped_req)
 		-- If the cruiser exists but its officer could not be created, retain the
 		-- vehicle handle in the zone cap instead of spawning endless empty cars.
+		if P.dispatch_slot and Z.dispatch_destinations then Z.dispatch_destinations[P.dispatch_slot] = nil end
 		if P.vehicle and zone_entity_exists(P.vehicle) then
 			table.insert(Z.cruisers, P.vehicle)
 		end
@@ -2987,7 +3012,7 @@ local function zone_spawn_fail(Z: any, why: string): ()
 	log_("[bhm] tracked bank dispatch failed for bank " .. tostring(Z.i) .. ": " .. why)
 end
 
-local function zone_find_bank_road_node(Z: any, slot: number): (number?, number?, number?, number?)
+local function zone_find_bank_road_node(Z: any, slot: number, sx: number?, sy: number?): (number?, number?, number?, number?)
 	-- Assign each unit its own approach sector and reject reused road nodes.
 	-- GET_CLOSEST_VEHICLE_NODE can return the same junction for many sample points;
 	-- a hard separation check plus wider fallback rings prevents shared endpoints.
@@ -3026,12 +3051,12 @@ local function zone_find_bank_road_node(Z: any, slot: number): (number?, number?
 				end
 				-- Do not allow two cruisers to receive the same (or nearby) node.
 				if nearest_other >= separation_min and d <= target_radius + 90.0 then
-					-- Prefer the road node closest to the bank (shortest final approach).
-				-- TASK_VEHICLE_DRIVE_TO_COORD then lets GTA's road graph calculate
-				-- the shortest drivable route from the cruiser to this endpoint.
-				-- Angular preference is only a small tie-breaker; node separation
-				-- still prevents multiple cruisers sharing the same parking point.
-				local score = d + delta * 0.15
+					-- Minimize the combined spawn-to-node and node-to-bank distance.
+				-- GTA's vehicle task routes to the chosen endpoint over its road graph.
+				-- The native interface exposes no network path-length query here, so
+				-- this bounded geometric score is an approximation, not a guarantee.
+				local approach = (sx ~= nil and sy ~= nil) and dist(sx, sy, Z.z, x, y, z) or 0.0
+				local score = approach + d + delta * 0.10
 					if score < best_score then
 						best_x, best_y, best_z = x, y, z
 						best_h, best_score, best_separation = buffer.readf32(heading, 0), score, nearest_other
@@ -3049,8 +3074,9 @@ end
 
 local function zone_start_bank_route(Z: any, P: any): boolean
 	if (P.route_retry_cooldown or 0.0) > 0.0 then return false end
-	local slot = #Z.cruisers + 1
-	local target_x, target_y, target_z, target_h = zone_find_bank_road_node(Z, slot)
+	local slot = P.dispatch_slot or (#Z.cruisers + 1)
+	P.dispatch_slot = slot
+	local target_x, target_y, target_z, target_h = zone_find_bank_road_node(Z, slot, P.sx, P.sy)
 	if target_x == nil then
 		P.route_started = false
 		P.route_retry = (P.route_retry or 0) + 1
@@ -3062,7 +3088,7 @@ local function zone_start_bank_route(Z: any, P: any): boolean
 	end
 	P.target_x, P.target_y, P.target_z, P.target_h = target_x, target_y, target_z, target_h
 	Z.dispatch_destinations = Z.dispatch_destinations or {}
-	Z.dispatch_destinations[slot] = { x = target_x, y = target_y, z = target_z }
+	Z.dispatch_destinations[slot] = { x = target_x, y = target_y, z = target_z, vehicle = P.vehicle }
 	local bank_distance = dist(target_x, target_y, target_z, Z.x, Z.y, Z.z)
 	log_(string.format("[bhm] dispatch road node bank=%d slot=%d style=%d node=(%.1f,%.1f,%.1f) bank_dist=%.1fm parking_radius=%.1fm separation=%.1fm heading=%.1f",
 		Z.i, slot, CFG.zone_cruiser_driving_style or 786468, target_x, target_y, target_z,
@@ -3077,6 +3103,12 @@ local function zone_start_bank_route(Z: any, P: any): boolean
 	end
 	P.route_started = true
 	P.route_retry_cooldown = 0.0
+	for _, officer in ipairs(Z.officers or {}) do
+		if officer.ped == P.driver then
+			officer.target_x, officer.target_y, officer.target_z = target_x, target_y, target_z
+			officer.phase, officer.timer = "driving", 0.0
+		end
+	end
 	return true
 end
 
@@ -3181,6 +3213,12 @@ local function zone_update_officers(Z: any, player_ped: any, step: number): ()
 		else
 			O.timer = (O.timer or 0.0) + math.max(0.0, step or 0.0)
 			O.patrol_timer = (O.patrol_timer or 0.0) + math.max(0.0, step or 0.0)
+			if O.phase == "driving" and not O.target_x then
+				local pending = Z.spawn_state
+				if pending and pending.driver == O.ped and pending.route_started then
+					O.target_x, O.target_y, O.target_z = pending.target_x, pending.target_y, pending.target_z
+				end
+			end
 			if O.phase == "driving" and O.target_x then
 				local vx, vy, vz = nat(N.GET_ENTITY_COORDS, O.vehicle, true)
 				if type(vx) == "number" and dist(vx, vy, vz, O.target_x, O.target_y, O.target_z) <= (CFG.zone_arrival_radius or 18.0) then
@@ -3225,6 +3263,11 @@ local function zone_spawn_cruiser(Z: any, player_ped: unknown, step: number): ()
 	Z.spawn_cooldown = math.max(0, (Z.spawn_cooldown or 0) - math.max(0, step or 0))
 	for idx = #Z.cruisers, 1, -1 do
 		if not zone_entity_exists(Z.cruisers[idx]) then table.remove(Z.cruisers, idx) end
+	end
+	for slot, reservation in pairs(Z.dispatch_destinations or {}) do
+		if not reservation.vehicle or not zone_entity_exists(reservation.vehicle) then
+			Z.dispatch_destinations[slot] = nil
+		end
 	end
 	for idx = #Z.cops, 1, -1 do
 		if not zone_entity_exists(Z.cops[idx]) then table.remove(Z.cops, idx) end
@@ -3277,6 +3320,7 @@ local function zone_spawn_cruiser(Z: any, player_ped: unknown, step: number): ()
 				-- The bank interior point may not be on the road graph. Search a
 				-- bank-relative ring; if streaming has not exposed a road yet, retry on later ticks.
 				P.route_retry = 0
+				P.dispatch_slot = #Z.cruisers + 1
 				zone_start_bank_route(Z, P)
 				table.insert(Z.cruisers, P.vehicle)
 				table.insert(Z.cops, P.driver)
@@ -3333,7 +3377,7 @@ local function zone_spawn_cruiser(Z: any, player_ped: unknown, step: number): ()
 		return
 	end
 	Z.spawn_state = { vehicle_req = req, vehicle_model = vehicle_model, cop_model = cop_model,
-		sx = sx, sy = sy, sz = sz, heading = heading }
+		sx = sx, sy = sy, sz = sz, heading = heading, dispatch_slot = #Z.cruisers + 1 }
 	log_(string.format("VISE tracked cruiser request bank=%d id=%d model=%s spawn=(%.1f,%.1f,%.1f) target=(%.1f,%.1f,%.1f)",
 		Z.i, req, tostring(vehicle_model), sx, sy, sz, Z.x, Z.y, Z.z))
 end
