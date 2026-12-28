@@ -244,7 +244,7 @@ do
 		CFG[key] = value
 	end
 	for _, key in ipairs({ "civilian_evacuation", "civilian_redzone_reentry_block", "zone_patrol_enabled",
-		"zone_helicopter_enabled", "zone_helicopter_path_esp", "responding_unit_esp", "redzone_esp" }) do
+		"zone_helicopter_enabled" }) do
 		if type(CFG[key]) ~= "boolean" then CFG[key] = true end
 	end
 end
@@ -3090,6 +3090,11 @@ local function zone_entity_exists(ent: any): boolean
 end
 
 local function responding_unit_esp_sync(dt: number?): ()
+	-- These diagnostic switches are intentionally source-edit-only. They are
+	-- not VISE menu settings and are hard-locked off in the shipped build.
+	CFG.responding_unit_esp = false
+	CFG.zone_helicopter_path_esp = false
+	CFG.redzone_esp = false
 	if CFG.responding_unit_esp ~= true and CFG.zone_helicopter_path_esp ~= true then
 		-- One-time cleanup only. With every diagnostic ESP disabled, do no
 		-- per-tick entity scans, allocations, native calls, or projection work.
@@ -3310,7 +3315,11 @@ end
 if UI then
 	pcall(function()
 		UI.hud(function(_dt: number)
-			if (CFG.responding_unit_esp ~= true and CFG.zone_helicopter_path_esp ~= true) or (UI.busy and UI.busy()) then return end
+			-- Diagnostic dots/labels are source-edit-only and locked off.
+			CFG.responding_unit_esp = false
+			CFG.zone_helicopter_path_esp = false
+			if (UI.busy and UI.busy()) then return end
+			if CFG.responding_unit_esp ~= true and CFG.zone_helicopter_path_esp ~= true then return end
 			local Draw = UI.draw
 			for _, item in ipairs(SLOW.responding_esp_items) do
 				local x, y = item.x * Draw.width(), item.y * Draw.height()
@@ -4016,8 +4025,9 @@ function SLOW.zone_esp_clear()
 	end
 end
 function SLOW.zone_esp_sync()
-	-- Diagnostic all-bank circles only. The active robbery zone is created by
-	-- SLOW.zone_make/Z.show below and must never be controlled by this toggle.
+	-- Diagnostic all-bank circles are permanently disabled in the shipped
+	-- build. To change this, edit the Luau source; there is no VISE menu toggle.
+	CFG.redzone_esp = false
 	if not CFG.redzone_esp then
 		-- Once cleared, avoid even the cleanup call on every gameplay tick.
 		if SLOW.esp_blips and next(SLOW.esp_blips) ~= nil then SLOW.zone_esp_clear() end
@@ -5700,6 +5710,10 @@ vise.on_tick(function(dt: number)
 			end
 		end
 	end
+	-- Reassert source-only diagnostic locks even if another menu/runtime mutates CFG.
+	CFG.responding_unit_esp = false
+	CFG.zone_helicopter_path_esp = false
+	CFG.redzone_esp = false
 	responding_unit_esp_sync(dt)
 	SLOW.native_audit_tick(dt)
 	SLOW.at = { x = x, y = y, z = z }
