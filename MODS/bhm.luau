@@ -2952,12 +2952,18 @@ local function debug_cop_esp_clear(): ()
 end
 
 local function debug_cop_esp_add(ent: any, colour: number): ()
-	if CFG.responding_unit_esp ~= true or ent == nil or SLOW.responding_unit_blips[ent] then return end
-	local ok, bid = pcall(vise.native.call, SLOW.N_ADD_BLIP_FOR_ENTITY[1], SLOW.N_ADD_BLIP_FOR_ENTITY[2], ent)
+	-- Keep this helper fault-isolated: an ESP blip failure must never abort the
+	-- on_tick handler (which also refreshes the helicopter path dots).
+	if CFG.responding_unit_esp ~= true or ent == nil then return end
+	SLOW.responding_unit_blips = SLOW.responding_unit_blips or {}
+	if SLOW.responding_unit_blips[ent] then return end
+	-- GTA VI entity blips require the full signature; the old 1-argument GTA V
+	-- call referenced a removed native and crashed the entire ESP sync.
+	local police_style = 0xA0ED772A -- joaat("blip_style_cop")
+	local ok, bid = pcall(vise.native.call,
+		SLOW.N_BLIP_ADD_FOR_ENTITY[1], SLOW.N_BLIP_ADD_FOR_ENTITY[2],
+		police_style, ent, 0, 0, 0.0, 0.0, 0.0, false)
 	if ok and type(bid) == "number" and bid > 0 then
-		local b = buffer.create(4)
-		buffer.writei32(b, 0, bid)
-		pcall(vise.native.call, SLOW.N_SET_BLIP_COLOUR[1], SLOW.N_SET_BLIP_COLOUR[2], b, colour)
 		SLOW.responding_unit_blips[ent] = bid
 	end
 end
