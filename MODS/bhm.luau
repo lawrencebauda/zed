@@ -3122,7 +3122,11 @@ if UI then
 						local u, v = ((frame % 8) * 128 + 2) / 1024, ((frame // 8) * 128 + 2) / 1024
 						uv[1], uv[2], uv[3], uv[4] = u, v, u + 124 / 1024, v + 124 / 1024
 						local size = 30 * k
+						-- The center of this rotor/X is the shared native-blip anchor.
 						Draw.image(rotor, x - size / 2, y - size / 2, size, size, { 255, 255, 255, a }, uv)
+						local cross = 5.0 * k
+						Draw.rect(x - cross / 2, y - 1.0 * k, cross, 2.0 * k, { 255, 255, 255, 0.95 * a })
+						Draw.rect(x - 1.0 * k, y - cross / 2, 2.0 * k, cross, { 255, 255, 255, 0.95 * a })
 						local dir = m.arrow_dir or (m.above and "up" or nil)
 						local arrow = dir and Draw.picture("bhm_images/arrow.png")
 						if arrow then
@@ -3716,64 +3720,58 @@ local function zone_spawn_helicopter(Z: any, player_ped: any, step: number): ()
 			local in_range = marker_distance <= sight_range and marker_distance < fade_to
 			local range_alpha = in_range and (1.0 - far) or 0.0
 			-- Check if heli is actually on-screen inside the red safe box
+			-- Project the vehicle origin, not an offset point above the roof. This is
+			-- the screen-space anchor used by the native helicopter blip; all overlay
+			-- parts (direction arrow and center X) are positioned from this one point.
 			local sx_buf, sy_buf = buffer.create(4), buffer.create(4)
 			local ok, visible = pcall(vise.native.call, SLOW.N_ESP_WORLD_TO_SCREEN[1], SLOW.N_ESP_WORLD_TO_SCREEN[2],
-				hx, hy, hz + 3.5, sx_buf, sy_buf)
+				hx, hy, hz, sx_buf, sy_buf)
 			local on_screen = ok and visible == true
 			local sx = on_screen and buffer.readf32(sx_buf, 0) or cx
 			local sy = on_screen and buffer.readf32(sy_buf, 0) or cy
-			local inside_box = on_screen and sx >= min_x and sx <= max_x and sy >= min_y and sy <= max_y
-			-- Preserve last edge position so when you look at the helicopter, the blip fades out in place
-			local draw_x = (H.mark and H.mark.x) or cx
-			local draw_y = (H.mark and H.mark.y) or cy
+			local draw_x, draw_y = (H.mark and H.mark.x) or cx, (H.mark and H.mark.y) or cy
 			local arrow_dir = (H.mark and H.mark.arrow_dir) or "up"
-			local view_alpha = 1.0
-			if inside_box then
-				view_alpha = 0.0
+			if on_screen then
+				-- On-screen: lock the overlay anchor directly to the projected native
+				-- blip center, rather than hiding it or retaining a stale edge position.
+				draw_x, draw_y = sx, sy
 			else
-				-- ALWAYS compute camera-relative direction so the blip updates live even when heli is off-screen
-				local dx_s, dy_s = sx - cx, sy - cy
+				-- Off-screen: compute the camera-relative bearing and pin the same
+				-- center anchor to the safe-box edge until the aircraft re-enters view.
+				local dx_s, dy_s = 0.0, 0.0
 				local cam_ok, crx, cry, crz = pcall(vise.native.call, "CAM::GET_GAMEPLAY_CAM_ROT", "i32->v3", 2)
 				if cam_ok and type(crx) == "number" and type(crz) == "number" and marker_distance > 0.001 then
 					local pr, yr = math.rad(crx), math.rad(crz)
 					local cp, sp = math.cos(pr), math.sin(pr)
 					local cyr, syr = math.cos(yr), math.sin(yr)
-					local fx, fy, fz = -syr * cp, cyr * cp, sp
 					local rx, ry, rz = cyr, syr, 0.0
 					local ux, uy, uz = syr * sp, -cyr * sp, cp
 					local inv_d = 1.0 / marker_distance
 					local tx, ty, tz = (hx - px) * inv_d, (hy - py) * inv_d, (hz - pz) * inv_d
-					local dot = fx * tx + fy * ty + fz * tz
-					local t = math.clamp((dot - 0.55) / (0.88 - 0.55), 0.0, 1.0)
-					view_alpha = 1.0 - (t * t * (3.0 - 2.0 * t))
-					if not on_screen then
-						dx_s = rx * tx + ry * ty + rz * tz
-						dy_s = -(ux * tx + uy * ty + uz * tz)
-					end
+					dx_s = rx * tx + ry * ty + rz * tz
+					dy_s = -(ux * tx + uy * ty + uz * tz)
 				end
-				-- Ray-intersect from box center onto the red rectangle perimeter
 				if math.abs(dx_s) > 0.0001 or math.abs(dy_s) > 0.0001 then
 					local scale_x = (math.abs(dx_s) > 0.0001) and (half_w / math.abs(dx_s)) or math.huge
 					local scale_y = (math.abs(dy_s) > 0.0001) and (half_h / math.abs(dy_s)) or math.huge
-					local s = math.min(scale_x, scale_y)
-					draw_x = cx + dx_s * s
-					draw_y = cy + dy_s * s
-					-- Determine which of the 4 cardinal directions the arrow should point
+					local edge_scale = math.min(scale_x, scale_y)
+					draw_x, draw_y = cx + dx_s * edge_scale, cy + dy_s * edge_scale
 					if scale_x <= scale_y then
 						arrow_dir = (dx_s >= 0) and "right" or "left"
 					else
 						arrow_dir = (dy_s >= 0) and "down" or "up"
 					end
 				end
-				draw_x = math.clamp(draw_x, min_x, max_x)
-				draw_y = math.clamp(draw_y, min_y, max_y)
+				draw_x, draw_y = math.clamp(draw_x, min_x, max_x), math.clamp(draw_y, min_y, max_y)
 			end
 			H.mark = {
 				x = draw_x,
 				y = draw_y,
+				anchor_x = draw_x,
+				anchor_y = draw_y,
 				visible = on_screen,
 				in_range = in_range,
-				target_alpha = range_alpha * view_alpha,
+				target_alpha = range_alpha,
 				scale = 1.0 - 0.4 * far,
 				above = hz - pz > 8.0,
 				arrow_dir = arrow_dir,
