@@ -50,9 +50,15 @@ local CFG = {
 	zone_helicopter_spawn_radius = 90.0, -- base distance outside the red-zone centre; scaled by zone_helicopter_range_multiplier
 	zone_helicopter_altitude = 36.0, -- BASE patrol height above the bank centre; runtime adapts this to red-zone size
 	zone_helicopter_spawn_altitude = 48.0, -- initial airborne spawn height above the bank centre
-	zone_helicopter_min_clearance = 55, -- native flight-task maximum height above terrain (kept low to prevent climbing too high)
-	zone_helicopter_patrol_radius = 48.0, -- preferred orbit radius; automatically constrained inside the red-zone circle
-	zone_helicopter_speed = 20.0, -- moderate patrol cruise speed for controlled, smooth turns
+	zone_helicopter_min_clearance = 55, -- legacy setting; use zone_helicopter_max_height/min_height below
+	zone_helicopter_patrol_radius = 48.0, -- legacy radius; use zone_helicopter_orbit_radius for the exact flight path
+	zone_helicopter_speed = 20.0, -- patrol cruise speed (m/s)
+	zone_helicopter_orbit_radius = 48.0, -- exact horizontal radius around the bank centre (metres)
+	zone_helicopter_altitude = 42.0, -- orbit height above the bank centre (metres); ESP uses this exact value
+	zone_helicopter_max_height = 85, -- native maximum flight height above terrain/obstructions
+	zone_helicopter_min_height = 35, -- native minimum clearance above terrain
+	zone_helicopter_path_esp = true, -- draw projected dots for the helicopter's circular route and altitude
+	zone_helicopter_path_segments = 36, -- number of dots around the projected orbit (8-72)
 	zone_helicopter_pursuit_speed = 42.0, -- cruise speed while following a wanted player
 	zone_helicopter_pursuit_radius = 32.0, -- preferred distance from the wanted player
 	zone_helicopter_pursuit_max_height = 85, -- maximum pursuit flight height
@@ -2887,7 +2893,7 @@ SLOW.N_CREATE_PED_TRACKED = { "VISE::_CREATE_PED_TRACKED", "u64,v3,f32->u32" }
 SLOW.N_CREATE_RESULT = { "VISE::_CREATE_RESULT", "u32->i32,h" }
 SLOW.N_CREATE_RELEASE = { "VISE::_CREATE_RELEASE", "u32->" }
 -- GTA VI 1.0.2.1 native: coordinate-based helicopter mission; extra vectors are native-required.
-SLOW.N_TASK_HELI_MISSION = { "0x785D414B252FD61E", "h,h,h,h,v3,i32,f32,f32,f32,i32,f32,i32,v3,v3->" }
+SLOW.N_TASK_HELI_MISSION = { "0x785D414B252FD61E", "h,h,h,h,v3,i32,f32,f32,f32,i32,i32,f32,i32->" }
 SLOW.N_SET_VEHICLE_ENGINE_ON = { "0x3465D18749B305EB", "h,b,b,b->" }
 SLOW.N_SET_HELI_BLADES_FULL_SPEED = { "0xEF04CB3267A60B06", "h->" }
 SLOW.N_DELETE_ENTITY = { "ENTITY::DELETE_ENTITY", "buf->" }
@@ -2922,6 +2928,7 @@ local COP_PED_MODELS = {
 SLOW.responding_unit_blips = SLOW.responding_unit_blips or {}
 SLOW.responding_esp_items = SLOW.responding_esp_items or {}
 SLOW.responding_esp_status = SLOW.responding_esp_status or {}
+SLOW.helicopter_path_esp_items = SLOW.helicopter_path_esp_items or {}
 
 local function debug_cop_esp_clear(): ()
 	for _, id in pairs(SLOW.responding_unit_blips) do
@@ -2960,10 +2967,22 @@ local function responding_unit_esp_sync(): ()
 		debug_cop_esp_clear()
 		table.clear(SLOW.responding_esp_items)
 		table.clear(SLOW.responding_esp_status)
+		table.clear(SLOW.helicopter_path_esp_items)
 		return
 	end
 	local seen: { [any]: boolean } = {}
-	local items, status = {}, {}
+	local items, status, heli_path_items = {}, {}, {}
+	local function add_world_dot(wx: number, wy: number, wz: number, kind: string)
+		local sx, sy = buffer.create(4), buffer.create(4)
+		local ok, visible = pcall(vise.native.call, SLOW.N_ESP_WORLD_TO_SCREEN[1], SLOW.N_ESP_WORLD_TO_SCREEN[2],
+			wx, wy, wz, sx, sy)
+		if ok and visible == true then
+			local px, py = buffer.readf32(sx, 0), buffer.readf32(sy, 0)
+			if px >= 0 and px <= 1 and py >= 0 and py <= 1 then
+				table.insert(heli_path_items, { x = px, y = py, kind = kind })
+			end
+		end
+	end
 	local function add_entity(ent: any, label: string, colour: number, kind: string)
 		if ent == nil or seen[ent] or not zone_entity_exists(ent) then return end
 		seen[ent] = true
@@ -3002,6 +3021,23 @@ local function responding_unit_esp_sync(): ()
 		local line = string.format("BANK %d  |  CRUISERS: %s  |  OFFICERS: %s", bank, cruiser_state, officer_state)
 		if is_zone then
 			local H = R.helicopter
+			if CFG.zone_helicopter_path_esp == true then
+				local multiplier = math.max(0.1, tonumber(CFG.zone_helicopter_range_multiplier) or 1.0)
+				local orbit_radius = math.max(8.0, (CFG.zone_helicopter_orbit_radius or 48.0) * multiplier)
+				local altitude = math.max(10.0, tonumber(CFG.zone_helicopter_altitude) or 42.0)
+				local segments = math.clamp(math.floor(tonumber(CFG.zone_helicopter_path_segments) or 36), 8, 72)
+				local two_pi = math.pi * 2.0
+				for dot = 0, segments - 1 do
+					local angle = two_pi * dot / segments
+					add_world_dot(R.x + math.cos(angle) * orbit_radius, R.y + math.sin(angle) * orbit_radius, R.z + altitude, "orbit")
+				end
+				-- Vertical dotted guide marks the configured altitude above the bank centre.
+				local vertical_dots = math.clamp(math.floor(altitude / 5.0), 2, 18)
+				for dot = 1, vertical_dots do
+					add_world_dot(R.x, R.y, R.z + altitude * dot / vertical_dots, "altitude")
+				end
+				table.insert(status, string.format("BANK %d  |  HELI PATH: R %.0fm  ALT %.0fm", bank, orbit_radius, altitude))
+			end
 			local heli_state = if H and H.vehicle and zone_entity_exists(H.vehicle) then "SPAWNED"
 				elseif H then "SPAWNING" elseif CFG.zone_helicopter_enabled then "WAITING" else "OFF"
 			line ..= "  |  POLICE HELI: " .. heli_state
@@ -3023,6 +3059,7 @@ local function responding_unit_esp_sync(): ()
 		end
 	end
 	SLOW.responding_esp_items, SLOW.responding_esp_status = items, status
+	SLOW.helicopter_path_esp_items = heli_path_items
 end
 
 if UI then
@@ -3038,6 +3075,11 @@ if UI then
 				shadow.color = { 0, 0, 0, 0.9 }
 				UI.text(item.text, x + 1.5, y + 1.5, shadow)
 				UI.text(item.text, x, y, opts)
+			end
+			for _, dot in ipairs(SLOW.helicopter_path_esp_items) do
+				local x, y = dot.x * Draw.width(), dot.y * Draw.height()
+				local colour = if dot.kind == "altitude" then { 255, 205, 90, 1 } else { 100, 205, 255, 1 }
+				Draw.rect(x - 2.0, y - 2.0, 4.0, 4.0, colour)
 			end
 			for n, line in ipairs(SLOW.responding_esp_status) do
 				UI.text(line, 26, 132 + (n - 1) * 23,
@@ -3407,14 +3449,13 @@ local function zone_helicopter_task(Z: any, H: any, player_ped: any, wanted: num
 		slow_down, behavior_flags = 5.0, 0
 	else
 		local range_multiplier = math.max(0.1, tonumber(CFG.zone_helicopter_range_multiplier) or 1.0)
-		local zone_radius = math.max(20.0, (Z.r or 50.0) * 0.88)
-		local preferred_radius = (CFG.zone_helicopter_patrol_radius or 48.0) * range_multiplier
-		radius = math.clamp(preferred_radius, 18.0, zone_radius)
-		local altitude = math.clamp((CFG.zone_helicopter_altitude or 36.0) + ((Z.r or 50.0) - 50.0) * 0.08, 30.0, 44.0)
+		radius = math.max(8.0, (CFG.zone_helicopter_orbit_radius or 48.0) * range_multiplier)
+		local altitude = math.max(10.0, tonumber(CFG.zone_helicopter_altitude) or 42.0)
 		tx, ty, tz = Z.x, Z.y, Z.z + altitude
 		mission_type, speed, heading = 4, CFG.zone_helicopter_speed or 20.0, -1.0
-		max_height, min_height = math.max(45, CFG.zone_helicopter_min_clearance or 55), 25
-		slow_down, behavior_flags = 5.0, 16 -- circle around coordinate destination while facing inward
+		max_height = math.max(20, math.floor(tonumber(CFG.zone_helicopter_max_height) or 85))
+		min_height = math.max(5, math.floor(tonumber(CFG.zone_helicopter_min_height) or 35))
+		slow_down, behavior_flags = 5.0, 16 -- mission 4 + flag 16 = circle coordinate, facing inward
 	end
 	local ok, err = pcall(vise.native.call, SLOW.N_TASK_HELI_MISSION[1], SLOW.N_TASK_HELI_MISSION[2],
 		H.pilot, H.vehicle, target_vehicle, target_ped, tx, ty, tz, mission_type,
