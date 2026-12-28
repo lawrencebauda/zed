@@ -346,6 +346,7 @@ local N = {
 	GET_PED_RELATIONSHIP_GROUP_HASH = { "0x9D26A0FB82422FB7", "h->u32" },
 	IS_PED_ARMED = { "0xF5C1568E3496F097", "h,i32->b" },
 	TASK_FLEE_COORD = { "TASK::TASK_FLEE_COORD", "h,v3,i32,i32->" },
+	TASK_COWER = { "0x3EB1FE9E8E908E15", "h->" },
 	TASK_GUARD_CURRENT_POSITION = { "0x8D1C034BB5A75B85", "h,f32,f32,b->" },
 	TASK_GO_STRAIGHT_TO_COORD = { "0xD76B57B44F1E6F8B", "h,f32,f32,f32,f32,i32,f32,f32->" },
 	NEAREST_SITE = { "0x9CC1940246AC4957", "v3,f32,b,b->u32" },
@@ -2760,11 +2761,10 @@ vise.on_tick(function(_dt: number)
 					log_("bank panic: unique defensive move failed at bank " .. tostring(item.bank) .. ": " .. tostring(err))
 				end
 			elseif item.hold then
-				-- Non-fleeing civilians remain at their current position.
-				ok, err = pcall(vise.native.call, N.TASK_GUARD_CURRENT_POSITION[1], N.TASK_GUARD_CURRENT_POSITION[2],
-					item.ped, 0.0, 0.0, false)
+				-- Civilians in contained panic crouch/cower at their current position.
+				ok, err = pcall(vise.native.call, N.TASK_COWER[1], N.TASK_COWER[2], item.ped)
 				if not ok then
-					log_("bank panic: civilian hold-position task failed for bank " .. tostring(item.bank) .. ": " .. tostring(err))
+					log_("bank panic: civilian cower task failed for bank " .. tostring(item.bank) .. ": " .. tostring(err))
 				end
 			else
 				ok, err = pcall(vise.native.call, N.TASK_FLEE_COORD[1], N.TASK_FLEE_COORD[2],
