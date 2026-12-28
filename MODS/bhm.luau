@@ -2918,6 +2918,7 @@ SLOW.N_SET_ENTITY_VISIBLE = { "ENTITY::SET_ENTITY_VISIBLE", "h,b->" }
 -- GTA VI native's final parameter is an integer (0), not a Lua boolean.
 SLOW.N_GET_CLOSEST_VEHICLE_NODE = { "PATH::GET_CLOSEST_VEHICLE_NODE_WITH_HEADING", "v3,buf,buf,i32,f32,i32->b" }
 SLOW.N_ADD_BLIP_FOR_ENTITY = { "MAP::ADD_BLIP_FOR_ENTITY", "h->i32" }
+SLOW.N_SET_BLIP_SPRITE = { "MAP::SET_BLIP_SPRITE", "buf,i32->" }
 SLOW.N_SET_BLIP_COLOUR = { "MAP::SET_BLIP_COLOUR", "buf,i32->" }
 SLOW.N_ESP_WORLD_TO_SCREEN = { "GRAPHICS::GET_SCREEN_COORD_FROM_WORLD_COORD", "v3,buf,buf->b" }
 
@@ -3432,6 +3433,12 @@ local function zone_helicopter_delete(H: any): ()
 	tracked_release(H.vehicle_req)
 	tracked_release(H.pilot_req)
 	-- Do not use ipairs({ pilot, vehicle }): a nil pilot would stop iteration before the vehicle.
+	if H.blip and H.blip > 0 then
+		local b = buffer.create(4)
+		buffer.writei32(b, 0, H.blip)
+		pcall(vise.native.call, "MAP::REMOVE_BLIP", "buf->", b)
+		H.blip = nil
+	end
 	if H.pilot and zone_entity_exists(H.pilot) then
 		pcall(vise.native.call, SLOW.N_DELETE_ENTITY[1], SLOW.N_DELETE_ENTITY[2], buffer.fromstring(H.pilot))
 	end
@@ -3509,6 +3516,18 @@ local function zone_spawn_helicopter(Z: any, player_ped: any, step: number): ()
 			return
 		elseif status ~= "ready" then return end
 		H.vehicle, H.vehicle_req = entity, nil
+		-- Give the patrol aircraft the same animated police-helicopter map icon used by the game.
+		local blip_ok, blip_id = pcall(vise.native.call, SLOW.N_ADD_BLIP_FOR_ENTITY[1], SLOW.N_ADD_BLIP_FOR_ENTITY[2], H.vehicle)
+		if blip_ok and type(blip_id) == "number" and blip_id > 0 then
+			H.blip = blip_id
+			local blip = buffer.create(4)
+			buffer.writei32(blip, 0, blip_id)
+			pcall(vise.native.call, SLOW.N_SET_BLIP_SPRITE[1], SLOW.N_SET_BLIP_SPRITE[2], blip, 15) -- PoliceHelicopterAnimated
+			pcall(vise.native.call, SLOW.N_SET_BLIP_COLOUR[1], SLOW.N_SET_BLIP_COLOUR[2], blip, 1)
+			log_("[bhm] native animated police-helicopter map icon attached to patrol aircraft; bank=" .. tostring(Z.i))
+		else
+			log_("[bhm] police-helicopter map icon creation failed: " .. tostring(blip_id))
+		end
 		-- The asynchronous Buzzard creation completes at H.sx/H.sy/H.sz (well above ground).
 		-- Start the engine immediately and spin the rotors before the pilot is created/seated.
 		local engine_ok, engine_err = pcall(vise.native.call,
@@ -3562,7 +3581,9 @@ local function zone_spawn_helicopter(Z: any, player_ped: any, step: number): ()
 	end
 	local wanted = 0
 	if player_ped and zone_entity_exists(player_ped) then wanted = tonumber(nat(N.GET_WANTED, player_ped)) or 0 end
-	-- The pilot acts as a real witness: maintain a suspicion meter only while the wanted player is in clear line of sight.
+	-- Wanted players are recognized by the patrol once they enter its configured detection radius.
+	-- Do not require HAS_CLEAR_LOS here: the seated pilot/airframe LOS native can return false
+	-- for a valid visible target, which previously meant shooting the helicopter was the only trigger.
 	H.suspicion = tonumber(H.suspicion) or 0.0
 	H.report_cooldown = math.max(0.0, (H.report_cooldown or 0.0) - math.max(0.0, step or 0.0))
 	if wanted <= 0 then
@@ -3573,13 +3594,9 @@ local function zone_spawn_helicopter(Z: any, player_ped: any, step: number): ()
 		local sight_range = math.max(50.0, tonumber(CFG.zone_helicopter_sight_range) or 450.0)
 		local in_range = type(hx) == "number" and type(px) == "number"
 			and dist(hx, hy, hz, px, py, pz) <= sight_range
-		local clear_sight = false
 		if in_range then
-			local ok_los, visible = pcall(vise.native.call, N.HAS_CLEAR_LOS[1], N.HAS_CLEAR_LOS[2], H.pilot, player_ped, true, false)
-			clear_sight = ok_los and visible == true
-		end
-		if clear_sight then
-			H.suspicion = math.min(tonumber(CFG.zone_helicopter_suspicion_seconds) or 1.5, H.suspicion + math.max(0.0, step or 0.0))
+			H.suspicion = math.min(tonumber(CFG.zone_helicopter_suspicion_seconds) or 1.5,
+				H.suspicion + math.max(0.0, step or 0.0))
 		else
 			H.suspicion = math.max(0.0, H.suspicion - math.max(0.0, step or 0.0) * 2.0)
 		end
@@ -3589,7 +3606,7 @@ local function zone_spawn_helicopter(Z: any, player_ped: any, step: number): ()
 			local ok_report, report_err = pcall(vise.native.call, N.REPORT_POLICE_SPOTTED_PLAYER[1], N.REPORT_POLICE_SPOTTED_PLAYER[2], player_ped, player_index)
 			if ok_report then
 				H.spotted, H.suspicion, H.report_cooldown = true, threshold, 5.0
-				log_(string.format("[bhm] helicopter pilot visually identified wanted player; native police-spotted report sent bank=%d", Z.i))
+				log_(string.format("[bhm] helicopter recognized wanted player by range; native police-spotted report sent bank=%d", Z.i))
 			else
 				H.report_cooldown = 2.0
 				log_("[bhm] helicopter witness report failed: " .. tostring(report_err))
