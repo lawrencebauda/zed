@@ -348,7 +348,7 @@ local N = {
 	IS_PED_ARMED = { "0xF5C1568E3496F097", "h,i32->b" },
 	TASK_FLEE_COORD = { "TASK::TASK_FLEE_COORD", "h,v3,i32,i32->" },
 	SET_PED_AS_NO_LONGER_NEEDED = { "PED::SET_PED_AS_NO_LONGER_NEEDED", "h->" },
-	TASK_COWER = { "0x3EB1FE9E8E908E15", "h->" },
+	TASK_COWER = { "0x716F71EAC14E0161", "h,i32,h,i32->" },
 	TASK_GUARD_CURRENT_POSITION = { "0x8D1C034BB5A75B85", "h,f32,f32,b->" },
 	SET_PED_ALERTNESS = { "0xDBA71115ED9941A6", "h,i32->" },
 	TASK_GO_STRAIGHT_TO_COORD = { "0xD76B57B44F1E6F8B", "h,f32,f32,f32,f32,i32,f32,f32->" },
@@ -2569,6 +2569,8 @@ SLOW.panic_sweep_t = SLOW.panic_sweep_t or 0.0
 -- GTA VI ped models use 64-bit MM3-64 keys, not JOAAT32 hashes.
 -- Values are MurmurHash3_x64_128 low64(name, seed=0), lowercase names.
 local BANK_SECURITY_MODELS = {
+	"0x19C1DCF503E4D576", -- s_f_x_aa_securityguardbank_00
+	"0x7A0560E1931C1ECE", -- s_m_x_aa_securityguardbank_00
 	"0x8FFBBFD05DAAE6CD", -- securityguardbank
 	"0x5CD6207BE53216C3", -- s_m_m_security_01
 	"0x7B7E7845BDA659C3", -- s_m_y_security_01
@@ -2657,7 +2659,8 @@ function SLOW.panic_bank_npcs(vi: number, v, contained: boolean?, random_split: 
 	local queued = 0
 	local security_queued = 0
 	for _, npc in ipairs(peds) do
-		if npc ~= me and vise.native.handle_valid(npc) and not is_bhm_response_officer(npc) then
+		if npc ~= me and vise.native.handle_valid(npc) and not is_bhm_response_officer(npc)
+			and not is_bank_security_ped(npc) then -- guards keep native behaviour
 			local is_player = nat(N.IS_PED_A_PLAYER, npc) == true
 			if not is_player then
 				local px, py, pz = nat(N.GET_ENTITY_COORDS, npc, true)
@@ -2780,12 +2783,7 @@ vise.on_tick(function(_dt: number)
 								local px, py, pz = nat(N.GET_ENTITY_COORDS, ped, true)
 								if type(px) == "number" and dist(px, py, pz, bank.door.x, bank.door.y, bank.door.z) <= 35.0
 									and npc_in_bank_interior(bank_index, bank, px, py, pz) then
-									if is_bank_security_ped(ped) then
-										-- The native alarm can restart flee behaviour after the
-										-- initial task. Reassert the armed/alerted guard posture.
-										pcall(vise.native.call, N.SET_PED_ALERTNESS[1], N.SET_PED_ALERTNESS[2], ped, 3)
-										pcall(vise.native.call, N.TASK_GUARD_CURRENT_POSITION[1], N.TASK_GUARD_CURRENT_POSITION[2], ped, 8.0, 20.0, true)
-									elseif not is_bank_authorized_ped(ped) and not handled[ped] then
+									if not is_bank_authorized_ped(ped) and not handled[ped] then
 										handled[ped] = true
 										local hold_position = SLOW.panic_contained[bank_index] == true and math.random() >= 0.5
 										table.insert(SLOW.panic_queue, { ped = ped, x = bank.door.x, y = bank.door.y, z = bank.door.z, bank = bank_index, police = false, hold = hold_position })
@@ -2825,21 +2823,19 @@ vise.on_tick(function(_dt: number)
 				else
 					log_("bank panic: unique defensive move failed at bank " .. tostring(item.bank) .. ": " .. tostring(err))
 				end
-			elseif item.hold then
-				-- Civilians in contained panic crouch/cower at their current position.
-				ok, err = pcall(vise.native.call, N.TASK_COWER[1], N.TASK_COWER[2], item.ped)
-				if not ok then
-					log_("bank panic: civilian cower task failed for bank " .. tostring(item.bank) .. ": " .. tostring(err))
-				end
 			else
-				ok, err = pcall(vise.native.call, N.TASK_FLEE_COORD[1], N.TASK_FLEE_COORD[2],
-					item.ped, item.x, item.y, item.z, 100, -1)
-				if ok then
-					SLOW.panic_fleeing[item.bank] = SLOW.panic_fleeing[item.bank] or {}
-					SLOW.panic_fleeing[item.bank][item.ped] = true
-				end
-				if not ok then
-					log_("bank panic: civilian evacuation task failed for bank " .. tostring(item.bank) .. ": " .. tostring(err))
+				local me = player()
+				if me then
+					pcall(vise.native.call, N.CLEAR_TASKS[1], N.CLEAR_TASKS[2], item.ped, false, false)
+					-- TASK_FLEE_PED: the game's own panic-and-run task
+					ok, err = pcall(vise.native.call, "0x9202831602BAE8A5", "h,h,i32,u64->", item.ped, me, -1, "0x0000000000000000")
+					if ok then
+						pcall(vise.native.call, "0xF043FD1068E2C789", "h,b->", item.ped, true) -- SET_PED_KEEP_TASK
+						SLOW.panic_fleeing[item.bank] = SLOW.panic_fleeing[item.bank] or {}
+						SLOW.panic_fleeing[item.bank][item.ped] = true
+					else
+						log_("bank panic: flee task failed at bank " .. tostring(item.bank) .. ": " .. tostring(err))
+					end
 				end
 			end
 		end
@@ -3059,8 +3055,7 @@ end
 
 local function zone_release_entity(ent: any): ()
 	if not zone_entity_exists(ent) then return end
-	local handle = buffer.create(4)
-	buffer.writei32(handle, 0, ent)
+	local handle = buffer.fromstring(ent)
 	pcall(vise.native.call, "ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED", "buf->", handle)
 end
 
@@ -4956,6 +4951,7 @@ vise.on_tick(function(dt: number)
 			local v = VAULTS[i]
 			if w == 0 and (not v or SLOW.to(v, "leave", x, y, z) > CFG.leave_radius * 2) then
 				T.rung[i], T.seen[i] = nil, nil
+				SLOW.panic_started[i], SLOW.panic_pending[i], SLOW.panic_contained[i] = nil, nil, nil
 				if T.focus == i then T.focus = nil end
 			elseif S.alarm_off[i] then
 				S.alarm_off[i] = nil -- an alarm that has gone off cannot be cut again
@@ -5009,7 +5005,7 @@ vise.on_tick(function(dt: number)
 					-- Evacuation is pending only after the heist timer expires outside
 					-- the bank. It is released later, only after the player leaves
 					-- the actual red-zone radius.
-					if SLOW.heist.zones[i] then SLOW.panic_pending[i] = true end
+					
 					SLOW.cctv_notice()
 				end
 				ring(i)
