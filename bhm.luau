@@ -23,7 +23,7 @@ local CFG = {
 	pc_radius = 1.2,               -- how close to the security PC you must be to cut the alarm there
 	pc_seconds = 4,                -- hold E this long at the security PC to cut the vault alarm
 	vault_scan_radius = 15.0,      -- cash piles within this distance mark a vault
-	heist_seconds = 120,           -- countdown after the alarm is cut (0 = off); at zero the bank alarm goes off
+	heist_seconds = 90,           -- countdown after the alarm is cut (0 = off); at zero the bank alarm goes off
 	red_zone_seconds = 600,        -- timer ran out while you were outside: how long the red zone stays on the bank
 	zone_blinks = 2,               -- how many times the red zone blinks when the timer runs out (0 = no blink)
 	zone_blink_speed = 0.15,       -- BLINK SPEED: seconds for each off and each on; smaller = faster
@@ -3169,7 +3169,7 @@ do
 				{ ORANGE, "CANCEL" .. yes(SLOW.to(v, "cancel", at.x, at.y, at.z) <= CFG.cancel_radius) },
 				{ CYAN, "PC" },
 				{ PURPLE, "LEAVE" .. yes(SLOW.to(v, "leave", at.x, at.y, at.z) <= CFG.leave_radius) },
-				{ WHITE, "VAULT" .. yes(SLOW.in_bank(v, at.x, at.y, at.z)) },
+				{ WHITE, "BANK" .. yes(SLOW.in_bank(v, at.x, at.y, at.z)) },
 				{ WHITE, string.format("%.1f m", d) },
 			}
 			local size = Draw.cap_size and Draw.cap_size(14, "condensed") or 20
