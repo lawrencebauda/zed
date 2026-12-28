@@ -46,7 +46,8 @@ local CFG = {
 	zone_cruisers_max = 3,         -- max active cruiser responses per red zone
 	zone_helicopter_enabled = true, -- spawn one native police helicopter to patrol each active bank red zone
 	zone_helicopter_model = "0x964E35F77D2E6F77", -- buzzard (MM3-64 model key; VISE Menu vehicle model name: buzzard)
-	zone_helicopter_spawn_radius = 90.0, -- spawn the patrol aircraft this far outside the red-zone centre
+	zone_helicopter_range_multiplier = 1.0, -- HELICOPTER FLIGHT RANGE: scales horizontal spawn distance and patrol-orbit radius (1.0 = default, 2.0 = 2x, 0.5 = half)
+	zone_helicopter_spawn_radius = 90.0, -- base distance outside the red-zone centre; scaled by zone_helicopter_range_multiplier
 	zone_helicopter_altitude = 65.0, -- patrol waypoint height above the red-zone centre (metres)
 	zone_helicopter_spawn_altitude = 85.0, -- spawn the aircraft already airborne at this height above the red-zone centre
 	zone_helicopter_min_clearance = 120, -- native flight-task minimum clearance above terrain/obstacles (metres)
@@ -3387,7 +3388,8 @@ local function zone_helicopter_task(Z: any, H: any): boolean
 	local count = 8
 	H.patrol_index = ((H.patrol_index or 0) % count) + 1
 	local angle = (H.patrol_index - 1) * (2.0 * math.pi / count) + (Z.destination_rotation or 0.0)
-	local radius = math.max(25.0, CFG.zone_helicopter_patrol_radius or 48.0)
+	local range_multiplier = math.max(0.1, tonumber(CFG.zone_helicopter_range_multiplier) or 1.0)
+	local radius = math.max(25.0, (CFG.zone_helicopter_patrol_radius or 48.0) * range_multiplier)
 	local altitude = math.max(45.0, CFG.zone_helicopter_altitude or 65.0)
 	local tx = Z.x + math.cos(angle) * radius
 	local ty = Z.y + math.sin(angle) * radius
@@ -3419,7 +3421,8 @@ local function zone_spawn_helicopter(Z: any, step: number): ()
 	if not H then
 		local angle = (Z.heli_spawn_angle or 0.0) + 1.35
 		Z.heli_spawn_angle = angle
-		local radius = (Z.r or 25.0) + (CFG.zone_helicopter_spawn_radius or 90.0)
+		local range_multiplier = math.max(0.1, tonumber(CFG.zone_helicopter_range_multiplier) or 1.0)
+		local radius = (Z.r or 25.0) + ((CFG.zone_helicopter_spawn_radius or 90.0) * range_multiplier)
 		local sx = Z.x + math.cos(angle) * radius
 		local sy = Z.y + math.sin(angle) * radius
 		local sz = Z.z + math.max(60.0, CFG.zone_helicopter_spawn_altitude or 85.0)
