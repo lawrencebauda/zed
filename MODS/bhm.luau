@@ -2560,9 +2560,24 @@ local function is_bhm_response_officer(ped): boolean
 	return false
 end
 
+local function npc_in_bank_interior(vi: number, v, x: number, y: number, z: number): boolean
+	if v.area and #v.area >= 3 then
+		return in_area(v.area, x, y, z) or dist(x, y, z, v.door.x, v.door.y, v.door.z) <= 4.0
+	end
+	local interior = INB.door_int[vi]
+	if interior == nil then
+		interior = nat(N.INTERIOR_AT, v.door.x, v.door.y, v.door.z)
+		interior = type(interior) == "number" and interior or 0
+		INB.door_int[vi] = interior
+	end
+	if interior ~= 0 then
+		return nat(N.INTERIOR_AT, x, y, z) == interior
+	end
+	return dist(x, y, z, v.door.x, v.door.y, v.door.z) <= 20.0
+end
+
 function SLOW.panic_bank_npcs(vi: number, v): ()
 	if SLOW.panic_started[vi] then return end
-	SLOW.panic_started[vi] = true
 	if not WORLD_HELPERS or type(WORLD_HELPERS.get_all_peds) ~= "function" then
 		log_("bank panic: VISE world_helpers unavailable; install VISE 1.2.0 or newer")
 		return
@@ -2572,6 +2587,7 @@ function SLOW.panic_bank_npcs(vi: number, v): ()
 		log_("bank panic: ped-pool snapshot failed: " .. tostring(peds))
 		return
 	end
+	SLOW.panic_started[vi] = true
 	local me = player()
 	local queued = 0
 	for _, npc in ipairs(peds) do
@@ -2580,7 +2596,7 @@ function SLOW.panic_bank_npcs(vi: number, v): ()
 			if not is_player then
 				local px, py, pz = nat(N.GET_ENTITY_COORDS, npc, true)
 				if type(px) == "number" and dist(px, py, pz, v.door.x, v.door.y, v.door.z) <= 35.0
-					and in_bank_interior(vi, v, px, py, pz) then
+					and npc_in_bank_interior(vi, v, px, py, pz) then
 					table.insert(SLOW.panic_queue, { ped = npc, x = v.door.x, y = v.door.y, z = v.door.z, bank = vi })
 					queued += 1
 				end
