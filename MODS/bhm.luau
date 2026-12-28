@@ -3096,16 +3096,20 @@ if UI then
 		local spin = 0.0
 		local uv = { 0, 0, 0, 0 }
 		local arrow_uv = { 340 / 1024, 382 / 1024, 683 / 1024, 643 / 1024 }
-		UI.hud(function(dt: number)
+		UI.hud(function(dt: any)
 			if UI.busy and UI.busy() then return end
+			-- VISE's HUD dispatcher can supply a frame-context table on a failed/
+			-- deferred overlay tick. Never let that value reach arithmetic: the
+			-- previous dt / FADE_SECONDS expression aborted this entire HUD callback.
+			local frame_dt = if type(dt) == "number" then math.max(0.0, dt) else 0.0
 			local Draw = UI.draw
-			spin = (spin + dt * SPIN_RPS) % 1.0
+			spin = (spin + frame_dt * SPIN_RPS) % 1.0
 			for _, Z in pairs(SLOW.heist and SLOW.heist.zones or {}) do
 				local H = Z.helicopter
 				local m = H and H.mark
 				if m then
 					local target_alpha = if m.target_alpha ~= nil then m.target_alpha elseif m.in_range and m.visible then 1.0 else 0.0
-					local step = dt / FADE_SECONDS
+					local step = frame_dt / FADE_SECONDS
 					local cur_alpha = H.mark_alpha or 0.0
 					if cur_alpha < target_alpha then
 						cur_alpha = math.min(target_alpha, cur_alpha + step)
