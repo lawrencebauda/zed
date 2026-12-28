@@ -2654,7 +2654,10 @@ function SLOW.panic_bank_npcs(vi: number, v): ()
 						})
 						if is_security then security_queued += 1 end
 					else
-						-- Civilians are evacuated from the bank immediately.
+						-- Civilians are evacuated from the bank immediately and marked
+						-- so the recurring access-control scan does not queue duplicates.
+						SLOW.panic_civilians[vi] = SLOW.panic_civilians[vi] or {}
+						SLOW.panic_civilians[vi][npc] = true
 						table.insert(SLOW.panic_queue, {
 							ped = npc, x = v.door.x, y = v.door.y, z = v.door.z,
 							bank = vi, police = false
@@ -2684,6 +2687,18 @@ vise.on_tick(function(_dt: number)
 					if scan_ok and type(live_peds) == "table" then
 						SLOW.panic_civilians[bank_index] = SLOW.panic_civilians[bank_index] or {}
 						local handled = SLOW.panic_civilians[bank_index]
+						-- Forget civilians once they leave the interior, allowing a fresh
+						-- evacuation if they later attempt to re-enter.
+						for ped in pairs(handled) do
+							if not vise.native.handle_valid(ped) or nat(N.ENTITY_EXISTS, ped) ~= true then
+								handled[ped] = nil
+							else
+								local hx, hy, hz = nat(N.GET_ENTITY_COORDS, ped, true)
+								if type(hx) ~= "number" or not npc_in_bank_interior(bank_index, bank, hx, hy, hz) then
+									handled[ped] = nil
+								end
+							end
+						end
 						for _, ped in ipairs(live_peds) do
 							if ped ~= player() and vise.native.handle_valid(ped)
 								and nat(N.IS_PED_A_PLAYER, ped) ~= true
