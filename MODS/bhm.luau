@@ -45,7 +45,8 @@ local CFG = {
 	zone_cruisers_max = 3,         -- max active cruiser responses per red zone
 	zone_cruiser_spawn_dist = 45.0, -- distance outside the red zone to spawn responding cruisers
 	zone_cruiser_speed = 200.0, -- maximum aggressive response cruise-speed target
-	zone_cruiser_driving_style = 1074528293, -- rushed: ignore red lights and drive around traffic; no law-abiding stop flags
+	zone_cruiser_driving_style = 17564452, -- pursuit routing: swerve (4), steer around objects (32), go off-road when avoiding (256), use oncoming lanes (512), shortcuts (262144), lane changes (524288), FORCE STRAIGHT LINE (16777216); no stop-for-traffic or stop-at-lights flags
+	zone_cruiser_stop_range = 2.0, -- stop close to the assigned bank-side node instead of braking several metres early
 	-- POLICE CRUISER PARKING (EDIT THESE)
 	zone_parking_radius = 7.0, -- PARKING RADIUS: preferred road-node distance in metres from bank centre
 	zone_parking_offset = 4.0, -- move final parking target toward the red-zone centre to pull the cruiser off the road edge
@@ -3042,10 +3043,10 @@ local function zone_start_bank_route(Z: any, P: any): boolean
 	Z.dispatch_destinations[slot] = { x = target_x, y = target_y, z = target_z }
 	local bank_distance = dist(target_x, target_y, target_z, Z.x, Z.y, Z.z)
 	log_(string.format("[bhm] dispatch road node bank=%d slot=%d style=%d node=(%.1f,%.1f,%.1f) bank_dist=%.1fm parking_radius=%.1fm separation=%.1fm heading=%.1f",
-		Z.i, slot, CFG.zone_cruiser_driving_style or 786468, target_x, target_y, target_z,
+		Z.i, slot, CFG.zone_cruiser_driving_style or 17564452, target_x, target_y, target_z,
 		bank_distance, CFG.zone_parking_radius or 25.0, CFG.zone_parking_separation or 22.0, target_h or 0.0))
 	local ok_task, task_err = pcall(vise.native.call, SLOW.N_TASK_VEH_DRIVE[1], SLOW.N_TASK_VEH_DRIVE[2],
-		P.driver, P.vehicle, target_x, target_y, target_z, CFG.zone_cruiser_speed or 55.0, 1, P.vehicle_model, CFG.zone_cruiser_driving_style or 786468, 5.0, -1.0)
+		P.driver, P.vehicle, target_x, target_y, target_z, CFG.zone_cruiser_speed or 55.0, 1, P.vehicle_model, CFG.zone_cruiser_driving_style or 17564452, CFG.zone_cruiser_stop_range or 2.0, -1.0)
 	if not ok_task then
 		log_("[bhm] bank road-node drive task failed: " .. tostring(task_err))
 		P.route_started = false
