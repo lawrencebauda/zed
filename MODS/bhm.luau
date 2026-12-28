@@ -3088,7 +3088,7 @@ local function responding_unit_esp_sync(): ()
 	SLOW.helicopter_path_esp_items = heli_path_items
 end
 
--- Police helicopter screen marker: spinning rotor icon, arrow above it when the helicopter is higher.
+-- Police helicopter screen marker: centred off-screen directional reticle.
 if UI then
 	pcall(function()
 		local FADE_SECONDS = 0.5 -- fade in / out time
@@ -3119,29 +3119,34 @@ if UI then
 					if a > 0.005 and m.offscreen then
 						local x, y = Draw.width() * 0.5, Draw.height() * 0.5
 						local k = m.scale * Draw.height() / 1080
-						local radius = 13.0 * k
-						local angle = m.bearing or 0.0
-						local dx, dy = math.sin(angle), -math.cos(angle)
-						local px, py = -dy, dx
-						-- Restrained GTA-style HUD cue: fine circular reticle, centre X,
-						-- and a directional arrow whose tip rotates through the full 360°.
-					local ring = Draw.picture("bhm_images/heli_spin.png")
-					if ring then
-						local frame = math.floor(spin * 64) % 64
-						local u, v = ((frame % 8) * 128 + 2) / 1024, ((frame // 8) * 128 + 2) / 1024
-						uv[1], uv[2], uv[3], uv[4] = u, v, u + 124 / 1024, v + 124 / 1024
-						local size = 28.0 * k
-						Draw.image(ring, x - size / 2, y - size / 2, size, size, { 255, 255, 255, 0.72 * a }, uv)
-					end
+					local angle = m.bearing or 0.0
+					local dx, dy = math.sin(angle), -math.cos(angle)
+					local px, py = -dy, dx
+					local white = { 255, 255, 255, a }
+					-- Use only the proven Draw.rect primitive: no image allocation or
+					-- unsupported Draw.line call can abort this HUD callback.
+					local ring_r, ring_t = 14.0 * k, 1.4 * k
+					Draw.rect(x - ring_r, y - ring_r, ring_r * 2, ring_t, white)
+					Draw.rect(x - ring_r, y + ring_r - ring_t, ring_r * 2, ring_t, white)
+					Draw.rect(x - ring_r, y - ring_r, ring_t, ring_r * 2, white)
+					Draw.rect(x + ring_r - ring_t, y - ring_r, ring_t, ring_r * 2, white)
 					local cross = 4.0 * k
-					Draw.rect(x - cross / 2, y - 1.0 * k, cross, 2.0 * k, { 255, 255, 255, 0.95 * a })
-					Draw.rect(x - 1.0 * k, y - cross / 2, 2.0 * k, cross, { 255, 255, 255, 0.95 * a })
-					local tip_x, tip_y = x + dx * 34.0 * k, y + dy * 34.0 * k
+					Draw.rect(x - cross / 2, y - 1.0 * k, cross, 2.0 * k, white)
+					Draw.rect(x - 1.0 * k, y - cross / 2, 2.0 * k, cross, white)
+					local function segment(x1: number, y1: number, x2: number, y2: number, thickness: number)
+						local vx, vy = x2 - x1, y2 - y1
+						local count = math.max(2, math.ceil(math.sqrt(vx * vx + vy * vy) / math.max(1.0, thickness)))
+						for n = 0, count do
+							local t = n / count
+							Draw.rect(x1 + vx * t - thickness / 2, y1 + vy * t - thickness / 2, thickness, thickness, white)
+						end
+					end
+					local tip_x, tip_y = x + dx * 36.0 * k, y + dy * 36.0 * k
 					local tail_x, tail_y = x - dx * 13.0 * k, y - dy * 13.0 * k
-					local wing = 9.0 * k
-					Draw.line(tail_x, tail_y, tip_x, tip_y, { 255, 255, 255, a }, 2.2 * k)
-					Draw.line(tip_x, tip_y, tip_x - dx * wing + px * wing * 0.62, tip_y - dy * wing + py * wing * 0.62, { 255, 255, 255, a }, 2.2 * k)
-					Draw.line(tip_x, tip_y, tip_x - dx * wing - px * wing * 0.62, tip_y - dy * wing - py * wing * 0.62, { 255, 255, 255, a }, 2.2 * k)
+					local wing = 10.0 * k
+					segment(tail_x, tail_y, tip_x, tip_y, 2.4 * k)
+					segment(tip_x, tip_y, tip_x - dx * wing + px * wing * 0.62, tip_y - dy * wing + py * wing * 0.62, 2.4 * k)
+					segment(tip_x, tip_y, tip_x - dx * wing - px * wing * 0.62, tip_y - dy * wing - py * wing * 0.62, 2.4 * k)
 					end
 				end
 			end
@@ -3753,11 +3758,6 @@ local function zone_spawn_helicopter(Z: any, player_ped: any, step: number): ()
 					local scale_y = (math.abs(dy_s) > 0.0001) and (half_h / math.abs(dy_s)) or math.huge
 					local edge_scale = math.min(scale_x, scale_y)
 					draw_x, draw_y = cx + dx_s * edge_scale, cy + dy_s * edge_scale
-					if scale_x <= scale_y then
-						arrow_dir = (dx_s >= 0) and "right" or "left"
-					else
-						arrow_dir = (dy_s >= 0) and "down" or "up"
-					end
 				end
 				draw_x, draw_y = math.clamp(draw_x, min_x, max_x), math.clamp(draw_y, min_y, max_y)
 			end
