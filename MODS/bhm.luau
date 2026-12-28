@@ -2868,7 +2868,7 @@ local cop_exports = CopDeployments({ CFG=CFG, N=N, log_=log_, nat=nat, dist=dist
 local MapPlacements = require("bhm_runtime_map_placements")
 MapPlacements({ CFG=CFG, LOOK=LOOK, TEXT=TEXT, log_=log_, VAULTS=VAULTS, SLOW=SLOW, COP=cop_exports })
 local AlarmModule = require("bhm_runtime_alarms")
-AlarmModule({ VAULTS=VAULTS, SLOW=SLOW, log_=log_, snd_alarm=snd_alarm, save_state=save_state })
+AlarmModule({ VAULTS=VAULTS, SLOW=SLOW, log_=log_, snd_alarm=snd_alarm, save_state=function() save_state() end })
 
 if UI then
 	local shade = 1.0
