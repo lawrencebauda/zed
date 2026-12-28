@@ -44,8 +44,8 @@ local CFG = {
 	zone_patrol_refresh = 5.0,     -- seconds between police patrol/response dispatches in an active red zone
 	zone_cruisers_max = 3,         -- max active cruiser responses per red zone
 	zone_cruiser_spawn_dist = 45.0, -- distance outside the red zone to spawn responding cruisers
-	zone_cruiser_speed = 200.0, -- maximum aggressive response cruise-speed target
-	zone_cruiser_driving_style = 17564452, -- pursuit routing: swerve (4), steer around objects (32), go off-road when avoiding (256), use oncoming lanes (512), shortcuts (262144), lane changes (524288), FORCE STRAIGHT LINE (16777216); no stop-for-traffic or stop-at-lights flags
+	zone_cruiser_speed = 35.0, -- urgent response speed in m/s; capped to reduce pedestrian impact risk
+	zone_cruiser_driving_style = 786487, -- shortcut-first urgent response: stop for vehicles (1) and peds (2), swerve around vehicles (4), steer around peds (16) and objects (32), use shortcut links (262144), change lanes around obstructions (524288); no oncoming-lane or straight-line override
 	zone_cruiser_stop_range = 2.0, -- stop close to the assigned bank-side node instead of braking several metres early
 	-- POLICE CRUISER PARKING (EDIT THESE)
 	zone_parking_radius = 7.0, -- PARKING RADIUS: preferred road-node distance in metres from bank centre
