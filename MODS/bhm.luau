@@ -3094,7 +3094,6 @@ if UI then
 	pcall(function()
 		local RANGE_FADE_SECONDS = 0.6 -- fade when entering / leaving the recognition radius
 		local TURN_FADE_BAND = 0.8 -- fade distance outside the screen edge, in half-screens
-		local EDGE_X, EDGE_Y = 0.42, 0.375 -- how far from screen centre the blip sits
 		local SPIN_RPS = 1.5 -- rotor turns per second
 		local CAM_POS = { "CAMERA::GET_FINAL_RENDERED_CAM_COORD", "->v3" }
 		local CAM_ROT = { "CAMERA::GET_FINAL_RENDERED_CAM_ROT", "i32->v3" }
@@ -3154,15 +3153,12 @@ if UI then
 				end
 				local px_dir = screen_dx * Draw.width()
 				local py_dir = screen_dy * Draw.height()
-				local edge_tx = if math.abs(screen_dx) > 0.000001 then EDGE_X / math.abs(screen_dx) else math.huge
-				local edge_ty = if math.abs(screen_dy) > 0.000001 then EDGE_Y / math.abs(screen_dy) else math.huge
-				local edge_t = math.min(edge_tx, edge_ty)
-				if edge_t == math.huge then continue end
-				local cx, cy = Draw.width() * 0.5, Draw.height() * 0.5
-				local x = cx + px_dir * edge_t * 0.5
-				local y = cy + py_dir * edge_t * 0.5
-				-- Arrow artwork points upward at 0 degrees. Convert the screen
-				-- vector (right=0, down=90) into clockwise image rotation.
+				if math.abs(px_dir) + math.abs(py_dir) < 0.000001 then continue end
+				-- The helicopter indicator is a fixed-screen-centre compass:
+				-- both the rotor and arrow pivot stay at the exact screen centre.
+				local x, y = Draw.width() * 0.5, Draw.height() * 0.5
+				-- Arrow artwork points upward at 0 degrees. Rotate it toward
+				-- the helicopter's camera-relative bearing.
 				local arrow_heading = (math.deg(math.atan2(py_dir, px_dir)) + 90.0) % 360.0
 				local k = Draw.height() / 1080
 				local frame = math.floor(spin * 64) % 64
