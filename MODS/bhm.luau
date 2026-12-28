@@ -67,7 +67,7 @@ local CFG = {
 	zone_helicopter_suspicion_seconds = 1.5, -- continuous clear sight required before the pilot reports the player to native police AI
 	zone_helicopter_marker_fade_start = 250.0, -- begin shrinking the helicopter HUD marker beyond this distance (metres)
 	zone_helicopter_marker_fade_end = 450.0, -- remove the helicopter HUD marker at or beyond this distance (metres)
-	zone_helicopter_marker_debug = true, -- draw a debug ring/crosshair at the exact 4x4 marker anchor; disable after calibration
+	zone_helicopter_marker_debug = true, -- draw a fixed screen-centre calibration ring; disable after calibration
 	zone_cruiser_spawn_dist = 45.0, -- distance outside the red zone to spawn responding cruisers
 	zone_cruiser_speed = 35.0, -- urgent response speed in m/s; capped to reduce pedestrian impact risk
 	zone_cruiser_driving_style = 786487, -- shortcut-first urgent response: stop for vehicles (1) and peds (2), swerve around vehicles (4), steer around peds (16) and objects (32), use shortcut links (262144), change lanes around obstructions (524288); no oncoming-lane or straight-line override
@@ -3118,18 +3118,18 @@ if UI then
 					local rotor = a > 0.005 and Draw.picture("bhm_images/heli_spin.png")
 					if rotor then
 						local x, y = m.x * Draw.width(), m.y * Draw.height()
-						-- Debug ring = exact marker anchor in the 4x4 safe matrix. The
-						-- arrow PNG is positioned from this same x/y anchor below.
+						local screen_cx, screen_cy = Draw.width() / 2, Draw.height() / 2
+						-- Fixed screen-centre calibration reference, not the marker position.
 						if m.debug then
 							local ring_r = 18.0
-							for seg = 0, 31 do
-								local angle = (seg / 32) * math.pi * 2.0
-								local px = x + math.cos(angle) * ring_r
-								local py = y + math.sin(angle) * ring_r
-								Draw.rect(px - 1.5, py - 1.5, 3.0, 3.0, { 255, 70, 70, a })
+							for seg = 0, 47 do
+								local angle = (seg / 48) * math.pi * 2.0
+								local px = screen_cx + math.cos(angle) * ring_r
+								local py = screen_cy + math.sin(angle) * ring_r
+								Draw.rect(px - 1.25, py - 1.25, 2.5, 2.5, { 255, 70, 70, a })
 							end
-							Draw.rect(x - 3.0, y - 1.0, 6.0, 2.0, { 255, 255, 255, a })
-							Draw.rect(x - 1.0, y - 3.0, 2.0, 6.0, { 255, 255, 255, a })
+							Draw.rect(screen_cx - 4.0, screen_cy - 1.0, 8.0, 2.0, { 255, 255, 255, a })
+							Draw.rect(screen_cx - 1.0, screen_cy - 4.0, 2.0, 8.0, { 255, 255, 255, a })
 						end
 						local k = m.scale * Draw.height() / 1080
 						local frame = math.floor(spin * 64) % 64
@@ -3137,26 +3137,29 @@ if UI then
 						uv[1], uv[2], uv[3], uv[4] = u, v, u + 124 / 1024, v + 124 / 1024
 						local size = 30 * k
 						Draw.image(rotor, x - size / 2, y - size / 2, size, size, { 255, 255, 255, a }, uv)
-						local dir = m.arrow_dir or (m.above and "up" or nil)
-						local arrow = dir and Draw.picture("bhm_images/arrow.png")
+						-- Pin the PNG's bottom-centre to the screen-centre calibration point.
+						-- Sprite heading is continuous radians; the original image is never flipped.
+						local arrow = Draw.picture("bhm_images/arrow.png")
 						if arrow then
 							local w, h = 24 * k, 24 * k * 261 / 343
-							local ax, ay = x - w / 2, y - 27 * k - h / 2
-							local auv = arrow_uv
-							if dir == "down" then
-								ay = y + 27 * k - h / 2
-								auv = { arrow_uv[1], arrow_uv[4], arrow_uv[3], arrow_uv[2] }
-							elseif dir == "left" then
-								w, h = 24 * k * 261 / 343, 24 * k
-								ax, ay = x - 27 * k - w / 2, y - h / 2
-								auv = { arrow_uv[3], arrow_uv[2], arrow_uv[1], arrow_uv[4] }
-							elseif dir == "right" then
-								w, h = 24 * k * 261 / 343, 24 * k
-								ax, ay = x + 27 * k - w / 2, y - h / 2
-								auv = arrow_uv
+							local angle = tonumber(m.arrow_angle) or 0.0
+							local dx, dy = tonumber(m.arrow_dx) or 0.0, tonumber(m.arrow_dy) or -1.0
+							local ax = screen_cx - dx * h / 2 - w / 2
+							local ay = screen_cy - dy * h / 2 - h / 2
+							local nx, ny = (ax + w / 2) / Draw.width(), (ay + h / 2) / Draw.height()
+							local nw, nh = w / Draw.width(), h / Draw.height()
+							local sig = "u64,u32,f32,f32,f32,f32,f32,i32,i32,i32,i32,f32,f32,f32,f32->"
+							local function draw_rotated(shadow: boolean)
+								local tint = if shadow then { 0, 0, 0, 0.45 * a } else { 255, 255, 255, a }
+								pcall(vise.native.call, "GRAPHICS::_DRAW_SCRIPT_SPRITE_WITH_UV", sig,
+									arrow.key, vise.joaat(arrow.name), nx, ny, nw, nh, angle,
+									math.floor(tint[1] + 0.5), math.floor(tint[2] + 0.5),
+									math.floor(tint[3] + 0.5), math.floor(tint[4] * 255 + 0.5),
+									arrow_uv[1], arrow_uv[2], arrow_uv[3], arrow_uv[4])
 							end
-							Draw.image(arrow, ax + 1.5 * k, ay + 2.0 * k, w, h, { 0, 0, 0, 0.45 * a }, auv)
-							Draw.image(arrow, ax, ay, w, h, { 255, 255, 255, a }, auv)
+							draw_rotated(true)
+							draw_rotated(false)
+						end
 						end
 					end
 				end
@@ -3741,7 +3744,7 @@ local function zone_spawn_helicopter(Z: any, player_ped: any, step: number): ()
 			local on_screen = project_ok and project_visible == true
 			local inside_box = on_screen and sx >= min_x and sx <= max_x and sy >= min_y and sy <= max_y
 			local draw_x, draw_y = cx, cy
-			local arrow_dir = "up"
+			local arrow_angle = 0.0
 			local view_alpha = 1.0
 			local dx_s, dy_s = 0.0, -1.0
 			local cam_ok, crx, cry, crz = pcall(vise.native.call,
@@ -3788,11 +3791,9 @@ local function zone_spawn_helicopter(Z: any, player_ped: any, step: number): ()
 					local scale_y = (math.abs(dy_s) > 0.0001) and (half_h / math.abs(dy_s)) or math.huge
 					local edge_scale = math.min(scale_x, scale_y)
 					draw_x, draw_y = cx + dx_s * edge_scale, cy + dy_s * edge_scale
-					if scale_x <= scale_y then
-						arrow_dir = (dx_s >= 0) and "right" or "left"
-					else
-						arrow_dir = (dy_s >= 0) and "down" or "up"
-					end
+					-- Continuous bearing; the PNG points upward at zero radians.
+					-- Never quantize the heading or mirror/flip the image.
+					arrow_angle = math.atan2(dx_s, -dy_s)
 				end
 				draw_x = math.clamp(draw_x, min_x, max_x)
 				draw_y = math.clamp(draw_y, min_y, max_y)
@@ -3803,9 +3804,9 @@ local function zone_spawn_helicopter(Z: any, player_ped: any, step: number): ()
 				target_alpha = range_alpha * view_alpha,
 				scale = 1.0 - 0.4 * far,
 				above = hz - pz > 8.0,
-				arrow_dir = arrow_dir,
+				arrow_angle = arrow_angle,
+				arrow_dx = dx_s, arrow_dy = dy_s,
 				debug = CFG.zone_helicopter_marker_debug == true,
-				debug_cx = cx, debug_cy = cy,
 			}
 		end
 		local fade_start = math.max(50.0, tonumber(CFG.zone_helicopter_marker_fade_start) or 250.0)
