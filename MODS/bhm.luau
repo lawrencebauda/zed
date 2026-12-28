@@ -4760,14 +4760,16 @@ vise.on_tick(function(dt: number)
 				T.timers[i] = left - step
 			else
 				T.timers[i] = nil
-				local outside = not SLOW.in_bank(v, x, y, z)
+				-- The wanted response is reserved for the actual vault interior box,
+				-- not the bank lobby, sidewalk, or the broader bank-area polygon.
+				local inside_vault = SLOW.in_box(v, x, y, z)
+				local outside = not inside_vault
 				if outside then
 					SLOW.zone_make(i)
 					SLOW.cctv_notice()
 				else
-					-- Timer expiry inside the bank is still a full vault-alarm
-					-- response. Do not rely on the native site alarm to award stars:
-					-- it can produce only one star depending on witness state.
+					-- Only expiry while physically inside the configured green vault box
+					-- awards the four-star vault response.
 					-- Preserve any wanted level already above the configured target.
 					local alarm_wanted = math.max(w, CFG.wanted_on_alarm or 4)
 					if alarm_wanted > w then
@@ -4844,11 +4846,13 @@ vise.on_tick(function(dt: number)
 					Z.armed = true -- someone already inside the circle at zero has to leave it first
 				elseif Z.armed then
 					Z.armed = false
-					-- first entry or re-entry with wanted level below target raises wanted level
+					-- A countdown that expires outside the vault creates a red zone,
+					-- but entering that zone must not grant wanted stars. Wanted stars
+					-- are awarded only by the inside-vault timer-expiry branch above.
 					if not Z.triggered or (SLOW.fixed("zone_repeat") and w < CFG.wanted_on_alarm) then
 						Z.triggered = true
-						nat(N.SET_WANTED, ped, math.max(w, CFG.wanted_on_alarm))
-						ring(Z.i, not SLOW.in_bank(VAULTS[Z.i], x, y, z), true)
+						ring(Z.i, not SLOW.in_box(VAULTS[Z.i], x, y, z), true)
+						log_("[bhm] red-zone entry: alarm response only; no wanted level outside vault")
 					end
 				end
 			end
