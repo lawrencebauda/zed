@@ -13,7 +13,7 @@
 [INFO] VISE::_SET_UPDATE_REMINDER ready
 [INFO] phone comms: notifications, sms, and calls registered
 [INFO] live native handler verification: verified=6829, skipped=0
-[INFO] profile code patterns searched 95 MiB of code (1 readable runs) in 578 ms
+[INFO] profile code patterns searched 95 MiB of code (1 readable runs) in 568 ms
 [INFO] save blob installed (story saves carry the scripts' blobs)
 [INFO] vehicle search guard installed (a vehicle without all its parts counts as one that does not fit)
 [INFO] IS_PED_ON_FOOT component guard installed
@@ -104,6 +104,7 @@
 [INFO] attached ViceHook compatibility bridge from 'C:\GAMES\Grand Theft Auto VI\VODKA\ViceHook.dll'
 [INFO] bhm-alarm-guard: vault alarm hook active
 [WARN] game ui atlas: read gfxfontlib_efigs.gfx by its place in scaleform_fontlib.rpf (0: 5377451 GFX, 1: 5376191 GFX, 2: 926563 GFX, 3: 5391677 GFX, 4: 6605786 GFX, 5: 1867821 GFX)
+[WARN] game ui atlas: read input_icons.gfx by its place in scaleform_platform_xbsx.rpf (0: refused, 1: refused, 2: refused, 3: 28148 GFX, 4: 777092 GFX, 5: 824949 GFX, 6: 314641 GFX)
 [INFO] custom-radio: session started
 [INFO] custom-radio: Spotify levels (call 15, dialogue 25, cutscene 20)
 [INFO] custom-radio: parked Spotify early fade, range 35.0 m, outside 70%
@@ -129,11 +130,10 @@
 [INFO] vise-menu loaded (live D3D11 overlay active; press Insert)
 [INFO] [vise-mnk] standby: vodka.exe provides native mouse and keyboard (vodka). Set enabled=1 or force_enable=1 in vise-mnk.ini to opt in.
 [INFO] [vise-mnk] registered submenu inside vise-menu Extensions
-[WARN] game ui atlas: read input_icons.gfx by its place in scaleform_platform_xbsx.rpf (0: refused, 1: refused, 2: refused, 3: 28148 GFX, 4: 777092 GFX, 5: 824949 GFX, 6: 314641 GFX)
 [INFO] [vise-vfs] initial scan: 244 loose override(s) across 3 mount(s) [fonts:/, kerosene:/, rpf:/] (514926 KB)
 [INFO] [vise-vfs] patch scan: 0 file(s), 0 target(s), 0 conflict(s), 0 binary-skip(s)
 [INFO] [vise-vfs] initial stream scan: 0 stream asset(s) (0 KB, ignored=1)
-[INFO] [vise-vfs] startup_ms=92 tick=0 device check installed: hooked rage::fiDevice::GetDevice (RVA 0x00968480 -> body 0x00968490)
+[INFO] [vise-vfs] startup_ms=96 tick=0 device check installed: hooked rage::fiDevice::GetDevice (RVA 0x00968480 -> body 0x00968490)
 [INFO] [vise-vfs] hooked rage::fiDevice::GetDevice (RVA 0x00968480 -> body 0x00968490)
 [INFO] [vise-vfs] standby: 0 stream assets (RawStreamer hook stays unpatched until Rescan)
 [INFO] [vise-vfs] registered submenu inside vise-menu Extensions
@@ -164,7 +164,7 @@
 [INFO] controller: no PlayStation controller found yet (keeps looking)
 [WARN] game ui picture: loaded 'C:\GAMES\Grand Theft Auto VI\VODKA\scripts\gta6-custom-radio-logo\logo.jpg' as 'gta6cr_logo' 256x256 key=0x42AC288AB66BC91B
 [WARN] game ui picture: decoded first=#43145CFF checksum=0x6D498ACE (262144 bytes)
-[INFO] [vise-menu] live tick active: ped=(0xA6FE881162135835,0x200016B328D38) pos=(1556.2,-22.9,2.6) clock=13:49 base=0x7FF9364F0000 weathers=168
+[INFO] [vise-menu] live tick active: ped=(0xD2390B77834854AD,0x200016B328E18) pos=(1556.2,-22.9,2.6) clock=13:49 base=0x7FF9364F0000 weathers=168
 [INFO] [vise-textures] vise-textures 0.1.0 loaded (GTA VI 1.0.2.1 / VISE)
 [INFO] [vise-textures] textures folder: C:\GAMES\Grand Theft Auto VI\VODKA\mods\textures (0 .dgtex file(s))
 [INFO] [vise-textures] standby: no .dgtex texture files in mods/textures or packages (nothing hooked)
@@ -187,6 +187,7 @@
 [INFO] [ViceHook] [Kerosene] keyboard: with the menu open only its keys (arrows, numpad, Enter, Backspace, F4) are kept from the game, WASD and the rest still reach it: 9 keyboard import(s) of vodka.exe
 [INFO] [ViceHook] [Kerosene] pads: the layer's XInput (3 import(s)) passes through, ready to show a pad it doesn't read as an Xbox pad
 [INFO] [ViceHook] [Kerosene] pads: the layer loaded SDL3.dll, which reads DualShock 4, DualSense and Switch Pro pads. It reads these itself, so Kerosene never shows them to it as an Xbox pad: DualShock 4, DualSense, Switch Pro controller
+[INFO] [ViceHook] [Kerosene] input: key messages of window 0000000000220506 seen by Kerosene (the menu's quick taps; kept from the game and other mods only while typing), in front of vodka.exe's
 [INFO] [ViceHook] [Kerosene] model check calibrated for vehicles
 [INFO] [ViceHook] [Kerosene] world list: 1 people, read in 0.4 ms (again after 0.25 s)
 [INFO] [ViceHook] [Kerosene] bodyshape: bound (image 7FF9364F0000)
@@ -197,53 +198,53 @@
 [INFO] song: hooked the radio song / artist text natives at game+4C0BBD0 / game+4C0BD00 (answer only for Custom)
 [INFO] meta: hooked audio metadata lookup at game+4E7E0F0 (answers only for Custom)
 [INFO] world mix: the game's station list picker answers the mod's own station lists (tuning by name)
-[INFO] text: template +00: 00007ff93c9f1a20 0000000ec3562c72
-[INFO] text: template +10: 00007ff93c9f1a20 0000000ec3562c8d
-[INFO] text: template +20: 00007ff93c9f1a20 0000000ec3562c97
-[INFO] text: template +30: 00007ff93c9f1a20 0000000ec3562dac
+[INFO] text: template +00: 00007ff93c9f1a20 0000001055762c72
+[INFO] text: template +10: 00007ff93c9f1a20 0000001055762c8d
+[INFO] text: template +20: 00007ff93c9f1a20 0000001055762c97
+[INFO] text: template +30: 00007ff93c9f1a20 0000001055762dac
 [INFO] text: template text at +08 (UTF-8): "Thrillbilly Mud Club Radio"
 [INFO] text: Custom label F60CF1EA now reads "SPOTIFY"
 [INFO] custom-radio: Custom text label check: exists
-[INFO] wheel: obj d0c788670 count 141 wheel 22
-[INFO] wheel: tpl +000: 30e039300d000000 0e00f52f0d000000 2000000004000000 50e039300d000000
-[INFO] wheel: tpl +020: 706e807f0e000000 3055827f0e000000 d009867f0e000000 c031867f0e000000
-[INFO] wheel: tpl +040: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
-[INFO] wheel: tpl +060: 202000000d000000 0000000000000000 0000000000000000 0100000000000000
-[INFO] wheel: tpl +080: 01a1d38100000000 0000000000000000 0000000000000000 0000000000000000
-[INFO] wheel: tpl +0A0: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
-[INFO] wheel: tpl +0C0: 0000000000000000 0000000000000000 c02200000d000000 0000000000000000
-[INFO] wheel: tpl +0E0: 0000000000000000 0100000000000000 f2a33f0600000000 0000000000000000
-[INFO] wheel: tpl +100: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: obj 10c937b60 count 141 wheel 22
+[INFO] wheel: tpl +000: 6080213101000000 0e00000000000000 2000000003000000 8080213101000000
+[INFO] wheel: tpl +020: b06da07f02000000 7054a27f02000000 0031a67f02000000 0000000000000000
+[INFO] wheel: tpl +040: 3712feac322cde7c 0700000000000000 0200000002000000 0100000001000000
+[INFO] wheel: tpl +060: 0000003f0000003f 0000000000000000 0000000000000000 ca488ab3272ff77c
+[INFO] wheel: tpl +080: 0100000000000000 0100000001000000 0000000000ff0000 0000803f0000803f
+[INFO] wheel: tpl +0A0: 0000000000000000 0000000000000000 2090205a286cf87c 0100000000000000
+[INFO] wheel: tpl +0C0: 0100000001000000 0000000000ff0000 0000803f0000803f 0000000000000000
+[INFO] wheel: tpl +0E0: 0000000000000000 aa02fe149dfc537d 0100000000000000 0100000001000000
+[INFO] wheel: tpl +100: 0000000000ff0000 0000803f0000803f 0000000000000000 0000000000000000
 [INFO] wheel: tpl +120: 0a0000000a000000 0000000000000000 55bb688d64e5bf95 7aadb47ca22c9c1d
 [INFO] wheel: tpl +140: 7badb47cbc2c9c1d 69adb47ca52c9c1d 2faeb08dd9d0f926 00000000ffffffff
-[INFO] wheel: tpl +160: 7f00000000000000 0000000000000000 00000000e8030000 0000000000000000
-[INFO] wheel: tpl +180: 0000000000000000 0100000000000000 c8e139300d000000 0000000000000000
-[INFO] wheel: tpl +1A0: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
-[INFO] wheel: tpl +1C0: 2400000000000000 0100000000000000 9c04a17300000000 0000000000000000
-[INFO] wheel: tpl +1E0: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
-[INFO] wheel: tpl +200: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
-[INFO] wheel: tpl +220: e02100000d000000 0000000000000000 0000000000000000 0100000000000000
-[INFO] wheel: tpl +240: dc1a5abc00000000 0000000000000000 0000000000000000 ffffffff00000000
-[INFO] wheel: tpl +260: 0100000000000000 a0e239300d000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +160: 7f00000000000000 0000000001000000 00000000e8030000 0000000000000000
+[INFO] wheel: tpl +180: 0000000000000000 0100000000000000 f881213101000000 0f00000000000000
+[INFO] wheel: tpl +1A0: 0200000002000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +1C0: 2400000000000000 7dcbc891ff4abe7d 0100000000000000 0100000001000000
+[INFO] wheel: tpl +1E0: 0000000000ff0000 0000803f0000803f 0000000000000000 0000000000000000
+[INFO] wheel: tpl +200: db634fb2d0ab307e 0100000000000000 0100000001000000 0000000000ff0000
+[INFO] wheel: tpl +220: 0000803f0000803f 0000000000000000 0000000000000000 9d43f0c5b3783e7e
+[INFO] wheel: tpl +240: 0300000000000000 0200000001000000 0100000000ff0000 ffffffff00000000
+[INFO] wheel: tpl +260: 0100000000000000 d082213101000000 e763d68792fd597e 0100000000000000
 [INFO] wheel: tpl +280: 0000000000000000 0000000000000000 0000000000000000 2400000000000000
-[INFO] wheel: tpl +2A0: 0000000000000000 0100000000000000 01a1d38100000000 0000000000000000
-[INFO] wheel: tpl +2C0: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
-[INFO] wheel: tpl +2E0: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
-[INFO] wheel: tpl +300: f02400000d000000 0000000000000000 0000000000000000 0100000000000000
-[INFO] wheel: tpl +320: f2a33f0600000000 0000000000000000 ffffffff00000000 0000000000000000
+[INFO] wheel: tpl +2A0: 0000000000000000 526d04ed7d16b87e 0100000000000000 0100000001000000
+[INFO] wheel: tpl +2C0: 0000000000ff0000 0000803f0000803f 0000000000000000 0000000000000000
+[INFO] wheel: tpl +2E0: a3f4cb8b0517c67e 0f00000000000000 0200000002000000 0100000001ff0000
+[INFO] wheel: tpl +300: 0000003f0000003f 0000000000000000 0000000000000000 f65770ae6674c77e
+[INFO] wheel: tpl +320: 0100000000000000 0100000001000000 ffffffff00000000 000000000000803f
 [INFO] wheel: tpl +340: 7f00000000000000 7f00000000000000 0000000000000000 0000000000000000
-[INFO] wheel: tpl +360: d03ad10d0d000000 0000000000000000 0000000000000000 4474d10d0d000000
-[INFO] wheel: tpl +380: c8ebcf0d0d000000 0000000000000000 0000000000000000 027f6abc7493d83f
-[INFO] wheel: tpl +3A0: 000000000000f0bf 0000000000000000 0000000000000000 403c38300d000000
-[INFO] wheel: tpl +3C0: 0b00000000000000 0700000000000001 b0042f300d000000 1d00000000000000
-[INFO] wheel: tpl +3E0: 130000000d000001 0000000000000000 0000000000000000 0000000000000000
-[INFO] wheel: tpl +400: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
-[INFO] wheel: tpl +420: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
-[INFO] wheel: tpl +440: 0000000000000000 0000000000000000 000000000d000000 0000000000000000
+[INFO] wheel: tpl +360: 30fee60d01000000 0000000000000000 0000000000000000 a437e70d01000000
+[INFO] wheel: tpl +380: 28afe50d01000000 0000000000000000 0000000000000000 8d327a5bd6ead83f
+[INFO] wheel: tpl +3A0: 000000000000f0bf 0000000000000000 0000000000000000 6025763001000000
+[INFO] wheel: tpl +3C0: 0b00000000000000 0700000000000001 205b1a3101000000 1d00000000000000
+[INFO] wheel: tpl +3E0: 1300000000000001 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +400: 0000000000000000 0000000000000000 0000000000ff0000 0000000000000000
+[INFO] wheel: tpl +420: 0000000000000000 0000000000000000 00000000ec6a1e7f 0000000000000000
+[INFO] wheel: tpl +440: 0000000001000000 0000000000000000 000000000000803f 0000000000000000
 [INFO] wheel: tpl +460: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
-[INFO] wheel: tpl +480: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
-[INFO] wheel: tpl +4A0: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
-[INFO] wheel: tpl +4C0: 000000000d000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +480: 0000000001ff0000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +4A0: 0000000044e53f7f 0000000000000000 0000000001000000 0000000000000000
+[INFO] wheel: tpl +4C0: 000000000000803f 0000000000000000 0000000000000000 0000000000000000
 [INFO] wheel: tpl +4E0: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
 [INFO] wheel: tpl +500: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
 [INFO] wheel: tpl +520: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
@@ -253,22 +254,22 @@
 [INFO] wheel: tpl +5A0: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
 [INFO] wheel: tpl +5C0: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
 [INFO] wheel: tpl +5E0: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
-[INFO] wheel: tpl +600: 0000000007000000 0000000000000000 0700000000000000 6336ec61ffffffff
+[INFO] wheel: tpl +600: 0000000007000000 0000000000000000 070000000000003e a31ff62effffffff
 [INFO] wheel: tpl +620: 000000002deebd43 0000000000000000 0000000000000000 0000000000000000
 [INFO] wheel: tpl +640: 20bcbe4c0000803f ffffffff00000100 0000000100000000 0000000000000000
-[INFO] wheel: tpl +660: 90e6393060060000 7006000000000104 a0e639300d000000 1100f52f0d000000
+[INFO] wheel: tpl +660: c086213160060000 7006000000000104 d086213101000000 1100000000000000
 [INFO] wheel: long show: Custom plays station 914C61B6's track list (11 entries)
 [INFO] wheel: tpl-asset +000: 1002a0aaaa000000 352808f2d0070000 000000007a222000 b0282000b1282000
 [INFO] wheel: tpl-asset +020: 7f28200042282000 43282000ffffffff db27200000000000 0600000007000000
 [INFO] wheel: tpl-asset +040: b2282000ffffffff 04000000b3282000 ffffffff04000000 b4282000ffffffff
 [INFO] wheel: tpl-asset +060: 00000000b5282000 ffffffff00000000 b6282000ffffffff 00000000b7282000
-[INFO] wheel: clone 00000225951D0000 (F60CF1EA) from template d3039e030 (4 self-pointers rebased, asset 224 bytes)
+[INFO] wheel: clone 00000119AFB20000 (F60CF1EA) from template 131218060 (4 self-pointers rebased, asset 224 bytes)
 [INFO] world mix: Custom has no genre of its own (world_genre=any): world_share decides how often
 [INFO] wheel: Custom added to the wheel at slot 22 (wheel now 23, total 142)
-[INFO] wheel: obj +000: 0000000017000000 0000000000000000 0000000000000000 0100010100000000
-[INFO] wheel: obj +020: 406050300d000000 000000000000f03f 907350300d000000 010000000d000000
-[INFO] wheel: ui table d30602e60 count 24 capacity 24
-[INFO] wheel: ui table moved to 00000225B43E0000 with a F60CF1EA record (label F60CF1EA) ok
+[INFO] wheel: obj +000: 0000000017000000 0000000000000000 0000000000000000 010001013fb71228
+[INFO] wheel: obj +020: 20adc63001000000 000000007dff2b35 70c0c63001000000 0100000036328bc2
+[INFO] wheel: ui table 1310835d0 count 24 capacity 24
+[INFO] wheel: ui table moved to 00000119AFB30000 with a F60CF1EA record (label F60CF1EA) ok
 [INFO] spotify: follow car radio power OFF (parked fade)
 [INFO] custom-radio: on foot, no car radio to restore; the restore wait is over
 [INFO] radio HUD: for VISE's overlay: body font ready, heading font ready, 41 button pictures
@@ -278,7 +279,6 @@
 [INFO] radio HUD: renderer=window
 [INFO] native radio: Custom gets its own shuffle bag (18 slots)
 [INFO] native radio: Custom gets its own track table
-[INFO] script-thread bridge locked onto rich scrProgram=0x0000000EE0E00000 (script_hash=0x5B5EEFFE, ped_task=true, obj_task=true, veh_task=true, ranges=2)
 [INFO] [bhm] controller: connected=false backend=none type=none name=nil
 [INFO] [bhm] Bank Heist Mod v1.0.15 loaded (public build). 8 vault(s).
 [WARN] game ui atlas: the font file was read when the game opened its archive at start-up
@@ -288,143 +288,84 @@
 [INFO] ui_kit: atlas lib/ui_kit_atlas.png loaded as 0xBBA10EB7CA441936, in its dictionary: true
 [INFO] ui_kit: drawing with game (game sprites)
 [INFO] open_access: V1 loaded (733 places, 1745 interiors; on: weapons=false doors=false places=false). VISE menu > Extensions > Open Access
-[WARN] perf hitch: severe 51068us top vise-luau 50831us
+[WARN] perf hitch: severe 50385us top vise-luau 50025us
+[INFO] script-thread bridge locked onto rich scrProgram=0x0000001073000000 (script_hash=0x5B5EEFFE, ped_task=true, obj_task=true, veh_task=true, ranges=2)
 [INFO] [ViceHook] [Kerosene] model check calibrated for peds
+[INFO] [ViceHook] overlay: ready on ViceHookOverlay over 0000000000220506 (no recent DX12 HUD callback)
 [INFO] [bhm] controller: connected=true backend=gameinput type=generic name=GameInput Controller
-[INFO] radios: radio object 000200376B328D3C: off (station 00000000)
-[WARN] game ui atlas: built 2048x1024 from the game's files: 8 fonts, 976 glyphs, 39 icons, 15 shapes in 979 ms
+[INFO] radios: radio object 000200576B328E1D: off (station 00000000)
+[WARN] game ui atlas: built 2048x1024 from the game's files: 8 fonts, 976 glyphs, 39 icons, 15 shapes in 981 ms
 [INFO] ui_kit: text and buttons now in the game's own font and icons (0x600655CEC00C9C6C)
-[INFO] radios: radio object 000200BC6B328D3D: off (station 00000000)
+[INFO] radios: radio object 000200C66B328E1D: off (station 00000000)
 [INFO] [ViceHook] [Kerosene] weapons: 130 of 130 catalog weapons are weapons in this build, 130 unique variants
 [INFO] DX12 ImGui overlay installed (Insert toggle yielded to vise-menu.asi)
 [INFO] radio HUD: VISE overlay bound (HUD callback)
 [INFO] radio HUD: renderer=VISE
+[INFO] [ViceHook] overlay: ready on DX12 HUD for 0000000000220506 (no separate ViceHookOverlay window)
 [INFO] bar: watching the swap chain's size (VISE's overlay draws in it)
 [INFO] native radio: no script ticks while paused (VISE 0.6); the settings page runs from the overlay's frames
 [INFO] [ViceHook] [Kerosene] remember: player.God Mode = 1
 [INFO] [ViceHook] [Kerosene] remember: npc_inspector.Scan Radius = 5
 [INFO] [ViceHook] [Kerosene] remember: 2 option(s) restored
 [INFO] [ViceHook] [Kerosene] Restored 2 options from last time (Settings > Remember Options)
-[INFO] radios: radio object 000203386B328D41: off (station 00000000)
-[INFO] script ticks: 511 in the last 10 s (51.1 Hz, every game frame); 734 game script contexts passed over (no resource container)
-[INFO] [ViceHook] [Kerosene] world list: 552 vehicles, read in 1.1 ms (again after 0.25 s)
-[INFO] ui_kit: last 600 ticks: 5 game frames without a tick, most pieces in a frame 44, dropped at most 0
-[INFO] [ViceHook] [Kerosene] failsafe: Lucia's restore point unchanged: 50 pieces (head, body ok)
-[INFO] vise-menu: using a native DirectComposition surface for the D3D11 overlay
-[WARN] [ViceHook] slow tick (us) extended 13 raster 12053 focus/scripts 8 keyboard 0 pad 0 flow/HUD 1
-[INFO] [ViceHook] overlay: ready on DX12 HUD for 00000000001C0BA2 (no separate ViceHookOverlay window)
-[WARN] game ui phone: home registered home=0000001A83D65DB8
-[INFO] [ViceHook] [Kerosene] input: key messages of window 00000000001C0BA2 seen by Kerosene (the menu's quick taps; kept from the game and other mods only while typing), in front of vise_core.dll's
-[INFO] radios: a radio object is gone
-[WARN] game ui phone: grid clear field=0000001A83D65DE0 home=0000001A83D65DB8
-[WARN] game ui phone: grid clear field=0000001A83D65DE8 home=0000001A83D65DB8
-[INFO] [ViceHook] [Kerosene] camera rotations are radians
+[INFO] radios: radio object 0002033B6B328E22: off (station 00000000)
 [INFO] [ViceHook] [Kerosene] xmas: the holiday banner's pictures loaded
 [INFO] [ViceHook] [Kerosene] banner.png loaded
-[INFO] [ViceHook] [Kerosene] keyboard check (menu open, W held): the layer's GetAsyncKeyState says down; Windows' (through ViceHook) down; the game's keyboard reading: W 0x73; the game's pad: buttons 0x0000, LT 0.00, RT 0.00, left stick 0.00 1.00
 [INFO] [ViceHook] [Kerosene] the game's Pricedown isn't available, so titles use the menu's font: game SDF atlas overlay backend unavailable
-[INFO] [ViceHook] [Kerosene] menu open but ViceHook's overlay isn't showing: game window 00000000001C0BA2 (class sgaWindowClass, 2560x1440, fills the screen, style 0x14000000), overlay exists, drawn over window 00000000001C0BA2. Use the ViceHook.dll from the latest Kerosene download (its log has an "overlay: ready" line); with it, the overlay: lines above say why the menu is hidden.
-[INFO] script ticks: 421 in the last 10 s (42.1 Hz, every game frame); 1509 game script contexts passed over (no resource container)
-[INFO] [ViceHook] [Kerosene] Turn the freecam on first
+[INFO] [ViceHook] [Kerosene] menu open but ViceHook's overlay isn't showing: game window 0000000000220506 (class sgaWindowClass, 2560x1440, fills the screen, style 0x14000000), overlay exists, drawn over window 0000000000220506. Use the ViceHook.dll from the latest Kerosene download (its log has an "overlay: ready" line); with it, the overlay: lines above say why the menu is hidden.
+[INFO] script ticks: 478 in the last 10 s (47.8 Hz, every game frame); 1020 game script contexts passed over (no resource container)
+[INFO] [ViceHook] [Kerosene] world list: 554 vehicles, read in 0.7 ms (again after 0.25 s)
+[INFO] [ViceHook] [Kerosene] failsafe: Lucia's restore point unchanged: 50 pieces (head, body ok)
+[INFO] ui_kit: last 600 ticks: 8 game frames without a tick, most pieces in a frame 44, dropped at most 0
+[INFO] radios: a radio object is gone
 [INFO] [bhm] bank: wanted nil -> 0, witnesses active=false, score=0, alarm armed
+[INFO] [ViceHook] [Kerosene] teleport: bank 1: exact spot (1610.8, 33.5, 3.1), collision reported loaded in 267 ms
+[INFO] [ViceHook] [Kerosene] Teleported to bank 1
+[INFO] [ViceHook] [Kerosene] camera rotations are radians
 [INFO] [bhm] door ray flags=-1: status=2 hit=1 at (1618.06, 50.10, 3.63) entity_valid=false
 [INFO] [bhm] door ray: raw entity bytes 00000000000000000000000000000000  raw hit 0100000000000000
-[INFO] [ViceHook] [Kerosene] teleport: bank 1: exact spot (1610.8, 33.5, 3.1), collision reported loaded in 256 ms
-[INFO] [ViceHook] [Kerosene] Teleported to bank 1
-[INFO] radios: a radio object is gone
-[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 228, dropped at most 0
-[WARN] perf hitch: severe 21664us top vise-luau 21311us
+[INFO] native radio: Custom's track starts (sound 002FFE96)
+[INFO] native radio: Custom's track starts (sound 002FFE96)
+[INFO] native radio: Custom's track starts (sound 002FFE96)
+[INFO] native radio: Custom's voice plays your music (song FF7E, buffer 0)
+[INFO] native radio: Custom's voice playing
+[INFO] native radio: a voice of station buffer 0 has waited 2 s for music (0.00 s ready)
+[WARN] perf hitch: severe 20890us top vise-luau 20580us
 [WARN] game ui picture: loaded 'C:\GAMES\Grand Theft Auto VI\VODKA\scripts\bhm_images\ring_fill.png' as 'bhm_ring_fill' 2048x2048 key=0xD866E173FE0F675F
 [WARN] game ui picture: decoded first=#FFFFFF00 checksum=0xD3690646 (16777216 bytes)
 [WARN] game ui picture: loaded 'C:\GAMES\Grand Theft Auto VI\VODKA\scripts\bhm_images\ring_zone.png' as 'bhm_ring_zone' 2048x2048 key=0x92662282B2AAD2B3
 [WARN] game ui picture: decoded first=#FFFFFF00 checksum=0x50C1C037 (16777216 bytes)
 [WARN] game ui picture: loaded 'C:\GAMES\Grand Theft Auto VI\VODKA\scripts\bhm_images\drill.png' as 'bhm_ring_drill' 256x256 key=0x7DC2487226E079B8
 [WARN] game ui picture: decoded first=#00000000 checksum=0xDBF39F42 (262144 bytes)
-[INFO] script ticks: 547 in the last 10 s (54.7 Hz, every game frame); 301 game script contexts passed over (no resource container)
+[INFO] script ticks: 532 in the last 10 s (53.2 Hz, every game frame); 1478 game script contexts passed over (no resource container)
+[INFO] native radio: a voice of station buffer 0 ended after 5.1 s (waiting for music; position 1614334 of 481352000; 0.00 s of music ready)
+[INFO] native radio: ... it had waited 5.1 s for music
+[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 308, dropped at most 0
+[INFO] radios: a radio object is gone
 [INFO] [bhm] ACCESS STATUS: UNRESTRICTED
 [INFO] [bhm] recordings: wiped at the security PC, vault 3
 [INFO] [bhm] alarm disabled at the security PC, vault 3
-[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 326, dropped at most 0
+[INFO] native radio: Custom's voice stopped
 [INFO] [bhm] getaway: witnesses and crimes cleared (left the bank unseen); in a crime area false/false/false/false -> false/false/false/false
-[INFO] script ticks: 594 in the last 10 s (59.4 Hz, every game frame); 0 game script contexts passed over (no resource container)
-[INFO] [bhm] red zone: circle 167687, radius 25 m
+[INFO] script ticks: 595 in the last 10 s (59.5 Hz, every game frame); 0 game script contexts passed over (no resource container)
+[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 227, dropped at most 0
+[INFO] [bhm] red zone: circle 166916, radius 25 m
 [INFO] [bhm] civilian evacuation started for bank 3 (bank guards excluded)
 [INFO] [bhm] bank alarm: vault 3
 [INFO] [bhm] bank alarm sound: playing 3D bhm_sounds/bank_zone.wav id=2
 [INFO] [bhm] VISE tracked cruiser request bank=3 id=1 model=0x4A107770FE63D53A spawn=(1591.6,100.0,3.1) target=(1627.0,39.6,3.1)
 [INFO] [bhm] [bhm] Buzzard async vehicle spawn requested for bank 3 at (1652.2, 151.8, 51.1)
 [INFO] [bhm] [bhm] native bank alarm activated; wanted response deferred until red-zone entry
-[INFO] [bhm] [bhm] native persistent police helicopter HUD marker attached; sprite=blip_heli bank=3
-[INFO] ui_kit: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[INFO] [bhm] [bhm] Buzzard flight mode=orbit bank=3
-[INFO] [bhm] [bhm] native Buzzard airborne police patrol started; pilot=s_m_x_vd_policehelicopter_00 bank=3
-[WARN] game ui: script sprites 360/400 (warn 360)
 [INFO] [bhm] [bhm] Buffalo model spawned; VISE preset 0x1FD2CC6C applied
-[WARN] game ui: script sprites 360/400 (warn 360)
-[INFO] [bhm] red zone: circle 167688, radius 25 m
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
+[INFO] [bhm] red zone: circle 166917, radius 25 m
+[INFO] [bhm] [bhm] helicopter HUD point marker created; id=166660 exists=true style=blip_style_cop sprite=blip_heli bank=3
 [INFO] [bhm] [bhm] unique parking node selected bank=3 slot=1 radius=34.6m nearest_unit=infm
 [INFO] [bhm] [bhm] dispatch road node bank=3 slot=1 style=786487 node=(1661.4,43.0,2.0) bank_dist=34.6m parking_radius=7.0m separation=15.0m heading=-3.0
 [INFO] [bhm] [bhm] VISE tracked cruiser + officer spawned for bank 3; road route started
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[INFO] [bhm] red zone: circle 167689, radius 25 m
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
+[INFO] [bhm] [bhm] Buzzard flight mode=orbit bank=3
+[INFO] [bhm] [bhm] native Buzzard airborne police patrol started; pilot=s_m_x_vd_policehelicopter_00 bank=3
+[INFO] [bhm] red zone: circle 166918, radius 25 m
+[INFO] ui_kit: script sprites 360/400 (warn 360)
 [WARN] game ui: script sprites 360/400 (warn 360)
 [WARN] game ui: script sprites 360/400 (warn 360)
 [WARN] game ui: script sprites 360/400 (warn 360)
@@ -517,12 +458,6 @@
 [WARN] game ui: script sprites 360/400 (warn 360)
 [WARN] game ui: script sprites 360/400 (warn 360)
 [WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 477, dropped at most 117
 [WARN] game ui: script sprites 360/400 (warn 360)
 [WARN] game ui: script sprites 360/400 (warn 360)
 [WARN] game ui: script sprites 360/400 (warn 360)
@@ -593,25 +528,134 @@
 [WARN] game ui: script sprites 360/400 (warn 360)
 [WARN] game ui: script sprites 360/400 (warn 360)
 [INFO] [bhm] VISE tracked cruiser request bank=3 id=5 model=0x4A107770FE63D53A spawn=(1592.7,-21.4,3.1) target=(1627.0,39.6,3.1)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
 [INFO] [bhm] [bhm] Buffalo model spawned; VISE preset 0x1FD2CC6C applied
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
 [INFO] [bhm] [bhm] unique parking node selected bank=3 slot=2 radius=39.6m nearest_unit=16.4m
 [INFO] [bhm] [bhm] dispatch road node bank=3 slot=2 style=786487 node=(1661.2,59.4,2.1) bank_dist=39.6m parking_radius=7.0m separation=15.0m heading=-3.1
 [INFO] [bhm] [bhm] VISE tracked cruiser + officer spawned for bank 3; road route started
-[INFO] [bhm] civilian evacuation started for bank 3 (bank guards excluded)
-[INFO] [bhm] bank alarm: vault 3
-[INFO] [bhm] bank alarm: triggered site 0xE2607C48; wanted response deferred until red-zone entry
-[INFO] [bhm] [bhm] helicopter recognition locked; native police-spotted report sent; chase handoff next; bank=3
-[INFO] [bhm] [bhm] pilot handed full flight control to GTA VI native helicopter chase AI; offset=(0,0,60) bank=3
-[INFO] script ticks: 579 in the last 10 s (57.9 Hz, every game frame); 0 game script contexts passed over (no resource container)
-[INFO] [bhm] [bhm] helicopter visual recognition refreshed during native chase; bank=3
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[INFO] script ticks: 590 in the last 10 s (59.0 Hz, every game frame); 0 game script contexts passed over (no resource container)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[WARN] game ui: script sprites 360/400 (warn 360)
+[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 538, dropped at most 178
 [INFO] [bhm] VISE tracked cruiser request bank=3 id=7 model=0x4A107770FE63D53A spawn=(1697.0,40.8,3.1) target=(1627.0,39.6,3.1)
 [INFO] [bhm] [bhm] Buffalo model spawned; VISE preset 0x1FD2CC6C applied
 [INFO] [bhm] [bhm] unique parking node selected bank=3 slot=3 radius=42.6m nearest_unit=63.6m
 [INFO] [bhm] [bhm] dispatch road node bank=3 slot=3 style=786487 node=(1616.0,-1.6,2.3) bank_dist=42.6m parking_radius=7.0m separation=15.0m heading=1.6
 [INFO] [bhm] [bhm] VISE tracked cruiser + officer spawned for bank 3; road route started
-[INFO] [bhm] [bhm] helicopter visual recognition refreshed during native chase; bank=3
-[INFO] [bhm] [bhm] helicopter visual recognition refreshed during native chase; bank=3
-[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 425, dropped at most 65
 [WARN] game ui: script sprites 360/400 (warn 360)
 [WARN] game ui: script sprites 360/400 (warn 360)
 [WARN] game ui: script sprites 360/400 (warn 360)
@@ -635,6 +679,7 @@
 [WARN] game ui: script sprites 360/400 (warn 360)
 [WARN] game ui: script sprites 360/400 (warn 360)
 [WARN] game ui: script sprites 360/400 (warn 360)
+[INFO] script ticks: 540 in the last 10 s (54.0 Hz, every game frame); 208 game script contexts passed over (no resource container)
 [WARN] game ui: script sprites 360/400 (warn 360)
 [WARN] game ui: script sprites 360/400 (warn 360)
 [WARN] game ui: script sprites 360/400 (warn 360)
@@ -702,7 +747,6 @@
 [WARN] game ui: script sprites 360/400 (warn 360)
 [WARN] game ui: script sprites 360/400 (warn 360)
 [WARN] game ui: script sprites 360/400 (warn 360)
-[INFO] script ticks: 561 in the last 10 s (56.1 Hz, every game frame); 0 game script contexts passed over (no resource container)
 [WARN] game ui: script sprites 360/400 (warn 360)
 [WARN] game ui: script sprites 360/400 (warn 360)
 [WARN] game ui: script sprites 360/400 (warn 360)
@@ -720,84 +764,6 @@
 [WARN] game ui: script sprites 360/400 (warn 360)
 [WARN] game ui: script sprites 360/400 (warn 360)
 [WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[INFO] [bhm] [bhm] cruiser entering bank-side final park bank=3 target=(1657.5,42.6,2.0)
-[INFO] [bhm] [bhm] cruiser parked bank-side; dismount requested bank=3
-[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 507, dropped at most 147
-[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 252, dropped at most 0
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[INFO] [bhm] [bhm] cruiser entering bank-side final park bank=3 target=(1617.0,2.3,2.3)
 [WARN] game ui: script sprites 360/400 (warn 360)
 [WARN] game ui: script sprites 360/400 (warn 360)
 [WARN] game ui: script sprites 360/400 (warn 360)
