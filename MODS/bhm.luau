@@ -2043,7 +2043,7 @@ if UI then
 			local scale = k < 0.6 and (0.7 + 0.38 * (k / 0.6)) or (1.08 - 0.08 * ((k - 0.6) / 0.4))
 			local sweep = math.clamp((age - 0.1) / 0.5, 0, 1)
 			sweep = 1 - (1 - sweep) * (1 - sweep)
-			local cx, cy = Draw.width() / 2, 1080 * 0.64
+			local cx, cy = Draw.width() / 2, Draw.height() / 2
 			local D = 112 * scale
 			local B = D * 5 / 64 * 0.8
 			if GAUGE.set then
@@ -2155,7 +2155,7 @@ if UI then
 				end
 				HACK.code_t, HACK.code = 0.06, table.concat(b)
 			end
-			local cx, cy = Draw.width() / 2, 1080 * 0.64
+			local cx, cy = Draw.width() / 2, Draw.height() / 2
 			local D = 104
 			local T = D * 5 / 64
 			local B = T * 0.8
@@ -2220,7 +2220,7 @@ if UI then
 			set_ready(dt)
 			ring_ready(dt)
 			local p = math.clamp(S.progress, 0, 1)
-			local cx, cy = Draw.width() / 2, 1080 * 0.64
+			local cx, cy = Draw.width() / 2, Draw.height() / 2
 			local D, T = 104, 104 * 5 / 64
 			local B = T * 0.8
 			local fin = p >= 1
