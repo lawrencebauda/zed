@@ -4749,23 +4749,25 @@ do
 	if okm and type(MB) == "table" and type((vise :: any).menu) == "table" then
 		local okb, err = pcall(function()
 			local bridge = MB.new()
-			local page = bridge:add_menu("bank_heist_mod", "Bank Heist Mod", "Bank Heist Mod " .. MOD_VERSION .. " settings")
+			local page = bridge:add_menu("bank_heist_mod", "Bank Heist Mod", "BHM settings are separated by category.")
 			SLOW.bridge, SLOW.page = bridge, page
-			page:add_toggle("story_done", "Skip the mission check (VCIA Takedown done)",
+
+			-- Keep each group of settings on its own menu page.
+			local mission = bridge:add_menu("bhm_cat_mission", "BHM: Mission", "Story progression and mission access.")
+			local inventory = bridge:add_menu("bhm_cat_inventory", "BHM: Inventory", "Vault equipment and supplies.")
+			local audio = bridge:add_menu("bhm_cat_audio", "BHM: Audio", "Sound volume controls.")
+			local debug = bridge:add_menu("bhm_cat_debug", "BHM: Debug & Visuals", "Diagnostic overlays and visual debugging.")
+			local controls = bridge:add_menu("bhm_cat_controls", "BHM: Controls", "Keyboard and controller bindings.")
+
+			mission:add_toggle("story_done", "Skip the mission check (VCIA Takedown done)",
 				"On: Yasmani texts you without waiting for VCIA Takedown. For saves past it, or with the story finished.",
 				STORY.done, function(on: boolean)
 					STORY.done, STORY.t, STORY.clear = on, 10.0, 0
 					SLOW.save_settings()
 					log_("settings: mission check skipped = " .. tostring(on))
 				end)
-			page:add_toggle("debug_overlay", "Show boundary debug overlay",
-				"Draws every boundary around the nearest vault. Same as pressing " .. CFG.debug_key .. ".",
-				SLOW.debug == true, function(on: boolean)
-					SLOW.debug = on
-					SLOW.save_settings()
-					log_("boundary overlay " .. (on and "on" or "off"))
-				end)
-			page:add_action("give_kit", "Give me the vault kit now",
+
+			inventory:add_action("give_kit", "Give me the vault kit now",
 				"Skips Yasmani: the drill and " .. CFG.kit_gift_charges .. " charges, right now.", function()
 					if KIT.drill then
 						notice("Bank Heist Mod", "You already have the vault kit (" .. KIT.charges .. " charges).")
@@ -4775,7 +4777,8 @@ do
 					yas_give()
 					log_("settings: vault kit given from the menu")
 				end)
-			page:add_action("drill_volume", SLOW.vol_label(), "Select to change: 100, 75, 50, 25, 10 %, off.", function()
+
+			audio:add_action("drill_volume", SLOW.vol_label(), "Select to change: 100, 75, 50, 25, 10 %, off.", function()
 				local nxt = SLOW.vols[1]
 				for i, v in ipairs(SLOW.vols) do
 					if CFG.drill_sound_volume > v + 0.001 then
@@ -4785,10 +4788,10 @@ do
 					if i == #SLOW.vols then nxt = SLOW.vols[1] end
 				end
 				CFG.drill_sound_volume = nxt
-				page:set_label("drill_volume", SLOW.vol_label())
+				audio:set_label("drill_volume", SLOW.vol_label())
 				SLOW.save_settings()
 			end)
-			page:add_action("hack_volume", SLOW.hack_vol_label(), "Select to change: 100, 75, 50, 25, 10 %, off.", function()
+			audio:add_action("hack_volume", SLOW.hack_vol_label(), "Select to change: 100, 75, 50, 25, 10 %, off.", function()
 				local nxt = SLOW.vols[1]
 				for i, v in ipairs(SLOW.vols) do
 					if CFG.hack_sound_volume > v + 0.001 then
@@ -4798,11 +4801,20 @@ do
 					if i == #SLOW.vols then nxt = SLOW.vols[1] end
 				end
 				CFG.hack_sound_volume = nxt
-				page:set_label("hack_volume", SLOW.hack_vol_label())
+				audio:set_label("hack_volume", SLOW.hack_vol_label())
 				SLOW.save_settings()
 			end)
+
+			debug:add_toggle("debug_overlay", "Show boundary debug overlay",
+				"Draws bank boundary diagnostics. Off by default; bank boundary logic remains active.",
+				SLOW.debug == true, function(on: boolean)
+					SLOW.debug = on
+					SLOW.save_settings()
+					log_("boundary overlay " .. (on and "on" or "off"))
+				end)
+
 			for _, sl in SLOW.SLOTS do
-				page:add_action("key_" .. sl.id, SLOW.key_label(sl),
+				controls:add_action("key_" .. sl.id, SLOW.key_label(sl),
 					"Select, close the menu, then hold the new key or controller button for 1 second (10 s to do it).",
 					function()
 						SLOW.cap = { slot = sl, t = 12.0, hold = 0.0, cand = nil :: string?, pad = false }
@@ -4810,12 +4822,13 @@ do
 						notice("Bank Heist Mod", "Close the menu, then hold the new key or button for " .. sl.name .. " for 1 second.")
 					end)
 			end
-			page:add_action("key_reset", "Reset keys and buttons", "Back to the keys in the settings file.", function()
+			controls:add_action("key_reset", "Reset keys and buttons", "Back to the keys in the settings file.", function()
 				for k, v in SLOW.DEF do CFG[k] = v end
 				SLOW.cap, SLOW.rebind = nil, true
 				SLOW.relabel()
 				SLOW.save_settings()
 			end)
+
 			SLOW.xyz_menu(bridge)
 			bridge:sync(true)
 		end)
