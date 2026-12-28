@@ -2,7 +2,7 @@
 -- Copyright (c) 2026 the Bank Heist Mod authors. MIT License (see LICENSE). Needs VISE 1.2.0; the vault alarm hook is bhm-alarm-guard.asi.
 
 local RELEASE = true
-local MOD_VERSION = "1.0.23"
+local MOD_VERSION = "1.0.24"
 
 local CFG = {
 	dev_keys = false, -- Ctrl+Numpad set-up keys and Ctrl+arrow drill nudges (for mapping)
@@ -4936,9 +4936,10 @@ vise.on_tick(function(dt: number)
 		end
 
 		local inside = bv ~= nil and SLOW.in_bank(bv, x, y, z)
-		if inside and w > 0 and not T.rung[bvi] and (S.alarm_off[bvi] or T.timers[bvi]) then
-			ring(bvi)
-		end
+		-- Entering the bank while already wanted is not itself an alarm trigger.
+		-- The bank alarm is raised only by the heist timer/alarm sequence below;
+		-- this prevents a player crossing the interior boundary from starting
+		-- the civilian evacuation protocol prematurely.
 		for i, left in pairs(T.timers) do
 			local v = VAULTS[i]
 			if not v or (not SLOW.fixed("outrun") and SLOW.to(v, "leave", x, y, z) > CFG.leave_radius) then
