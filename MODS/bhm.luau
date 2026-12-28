@@ -5565,9 +5565,12 @@ vise.on_tick(function(dt: number)
 		T.vi = near
 		if near then T.left = T.timers[near] end
 		SLOW.timer_near = near_d <= CFG.timer_show_radius
-		if near and SLOW.timer_near and T.left <= (CFG.timer_sound_at or 10.0) then
+		-- The warning sound is only valid while the player is physically inside
+		-- the bank whose countdown is being displayed. Stop it immediately on exit.
+		local timer_inside = near ~= nil and VAULTS[near] ~= nil and SLOW.in_bank(VAULTS[near], x, y, z)
+		if near and SLOW.timer_near and timer_inside and T.left <= (CFG.timer_sound_at or 10.0) then
 			snd_timer(near)
-		elseif (not near or not SLOW.timer_near) and TIMER_SND.played and SLOW.fixed("timer_sound") then
+		elseif (not near or not SLOW.timer_near or not timer_inside) and TIMER_SND.played and SLOW.fixed("timer_sound") then
 			snd_timer_stop()
 		end
 		-- Evacuation is independent of red-zone creation and player distance.
