@@ -3723,17 +3723,43 @@ local function zone_spawn_helicopter(Z: any, player_ped: any, step: number): ()
 				-- Off-screen: compute the camera-relative bearing and pin the same
 				-- center anchor to the safe-box edge until the aircraft re-enters view.
 				local dx_s, dy_s = 0.0, 0.0
-				local cam_ok, crx, cry, crz = pcall(vise.native.call, "CAM::GET_GAMEPLAY_CAM_ROT", "i32->v3", 2)
-				if cam_ok and type(crx) == "number" and type(crz) == "number" and marker_distance > 0.001 then
-					local pr, yr = math.rad(crx), math.rad(crz)
-					local cp, sp = math.cos(pr), math.sin(pr)
-					local cyr, syr = math.cos(yr), math.sin(yr)
-					local rx, ry, rz = cyr, syr, 0.0
-					local ux, uy, uz = syr * sp, -cyr * sp, cp
-					local inv_d = 1.0 / marker_distance
-					local tx, ty, tz = (hx - px) * inv_d, (hy - py) * inv_d, (hz - pz) * inv_d
-					dx_s = rx * tx + ry * ty + rz * tz
-					dy_s = -(ux * tx + uy * ty + uz * tz)
+				-- Use the actual rendered camera origin, not the player's ped origin.
+				-- In third-person view those positions can be several metres apart,
+				-- which produces a visible bearing error when the helicopter is near.
+				local cam_pos_ok, camx, camy, camz = pcall(vise.native.call,
+					"CAM::GET_FINAL_RENDERED_CAM_COORD", "->v3")
+				if not cam_pos_ok or type(camx) ~= "number" or type(camy) ~= "number" or type(camz) ~= "number" then
+					cam_pos_ok, camx, camy, camz = pcall(vise.native.call,
+						"CAM::GET_GAMEPLAY_CAM_COORD", "->v3")
+				end
+				-- Final-rendered rotation matches the camera that produced the frame.
+				-- Fall back to gameplay rotation on runtimes lacking the final-camera native.
+				local cam_rot_ok, crx, cry, crz = pcall(vise.native.call,
+					"CAM::GET_FINAL_RENDERED_CAM_ROT", "i32->v3", 2)
+				if not cam_rot_ok or type(crx) ~= "number" or type(cry) ~= "number" or type(crz) ~= "number" then
+					cam_rot_ok, crx, cry, crz = pcall(vise.native.call,
+						"CAM::GET_GAMEPLAY_CAM_ROT", "i32->v3", 2)
+				end
+				if cam_pos_ok and cam_rot_ok and type(camx) == "number" and type(camy) == "number"
+					and type(camz) == "number" and type(crx) == "number" and type(cry) == "number"
+					and type(crz) == "number" then
+					local pitch, roll, yaw = math.rad(crx), math.rad(cry), math.rad(crz)
+					local cp, sp = math.cos(pitch), math.sin(pitch)
+					local cr, sr = math.cos(roll), math.sin(roll)
+					local cy, sy = math.cos(yaw), math.sin(yaw)
+					-- Build the camera's rolled right/up basis in world space.
+					local rx, ry, rz = cr * cy, cr * sy, -sr
+					local fx, fy, fz = -sy * cp, cy * cp, sp
+					local ux = ry * fz - rz * fy
+					local uy = rz * fx - rx * fz
+					local uz = rx * fy - ry * fx
+					local tx, ty, tz = hx - camx, hy - camy, hz - camz
+					local target_len = math.sqrt(tx * tx + ty * ty + tz * tz)
+					if target_len > 0.001 then
+						tx, ty, tz = tx / target_len, ty / target_len, tz / target_len
+						dx_s = rx * tx + ry * ty + rz * tz
+						dy_s = -(ux * tx + uy * ty + uz * tz)
+					end
 				end
 				if math.abs(dx_s) > 0.0001 or math.abs(dy_s) > 0.0001 then
 					-- Arrow artwork is authored pointing up; this signed angle rotates
