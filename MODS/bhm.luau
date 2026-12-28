@@ -1,5 +1,3 @@
--- bhm.luau — Bank Heist Mod: rob the 8 bank vaults of Leonida yourself (VISE Luau script, GTA VI 1.0.2.1, single player)
--- Copyright (c) 2026 the Bank Heist Mod authors. MIT License (see LICENSE). Needs VISE 0.6.0; the vault alarm hook is bhm-alarm-guard.asi.
 
 local RELEASE = true
 local NpcDirector = require("npc_director") -- VISE v1.2.0 guarded civilian behavior presets
@@ -4616,7 +4614,6 @@ function SLOW.relabel(): ()
 	if not page then return end
 	for _, sl in SLOW.SLOTS do page:set_label("key_" .. sl.id, SLOW.key_label(sl)) end
 end
--- in-game boundary editor: values are kept in the mod's data file (vise.storage), not written into this file
 SLOW.PAGES = {
 	{ id = "door", name = "Vault door (location)", loc = true },
 	{ id = "pc", name = "Security PC (location)", loc = true },
@@ -4770,82 +4767,27 @@ do
 			local page = bridge:add_menu("bank_heist_mod", "Bank Heist Mod", "BHM settings are separated by category.")
 			SLOW.bridge, SLOW.page = bridge, page
 
-			-- Keep each group of settings on its own menu page.
+			-- Category implementations are separate files to keep this entrypoint below VISE's source limit.
 			local mission = bridge:add_menu("bhm_cat_mission", "BHM: Mission", "Story progression and mission access.")
 			local inventory = bridge:add_menu("bhm_cat_inventory", "BHM: Inventory", "Vault equipment and supplies.")
 			local audio = bridge:add_menu("bhm_cat_audio", "BHM: Audio", "Sound volume controls.")
 			local debug = bridge:add_menu("bhm_cat_debug", "BHM: Debug & Visuals", "Diagnostic overlays and visual debugging.")
 			local controls = bridge:add_menu("bhm_cat_controls", "BHM: Controls", "Keyboard and controller bindings.")
 
-			mission:add_toggle("story_done", "Skip the mission check (VCIA Takedown done)",
-				"On: Yasmani texts you without waiting for VCIA Takedown. For saves past it, or with the story finished.",
-				STORY.done, function(on: boolean)
-					STORY.done, STORY.t, STORY.clear = on, 10.0, 0
-					SLOW.save_settings()
-					log_("settings: mission check skipped = " .. tostring(on))
-				end)
-
-			inventory:add_action("give_kit", "Give me the vault kit now",
-				"Skips Yasmani: the drill and " .. CFG.kit_gift_charges .. " charges, right now.", function()
-					if KIT.drill then
-						notice("Bank Heist Mod", "You already have the vault kit (" .. KIT.charges .. " charges).")
-						return
-					end
-					YAS.at_counter = false
-					yas_give()
-					log_("settings: vault kit given from the menu")
-				end)
-
-			audio:add_action("drill_volume", SLOW.vol_label(), "Select to change: 100, 75, 50, 25, 10 %, off.", function()
-				local nxt = SLOW.vols[1]
-				for i, v in ipairs(SLOW.vols) do
-					if CFG.drill_sound_volume > v + 0.001 then
-						nxt = v
-						break
-					end
-					if i == #SLOW.vols then nxt = SLOW.vols[1] end
-				end
-				CFG.drill_sound_volume = nxt
-				audio:set_label("drill_volume", SLOW.vol_label())
-				SLOW.save_settings()
-			end)
-			audio:add_action("hack_volume", SLOW.hack_vol_label(), "Select to change: 100, 75, 50, 25, 10 %, off.", function()
-				local nxt = SLOW.vols[1]
-				for i, v in ipairs(SLOW.vols) do
-					if CFG.hack_sound_volume > v + 0.001 then
-						nxt = v
-						break
-					end
-					if i == #SLOW.vols then nxt = SLOW.vols[1] end
-				end
-				CFG.hack_sound_volume = nxt
-				audio:set_label("hack_volume", SLOW.hack_vol_label())
-				SLOW.save_settings()
-			end)
-
-			debug:add_toggle("debug_overlay", "Show boundary debug overlay",
-				"Draws bank boundary diagnostics. Off by default; bank boundary logic remains active.",
-				SLOW.debug == true, function(on: boolean)
-					SLOW.debug = on
-					SLOW.save_settings()
-					log_("boundary overlay " .. (on and "on" or "off"))
-				end)
-
-			for _, sl in SLOW.SLOTS do
-				controls:add_action("key_" .. sl.id, SLOW.key_label(sl),
-					"Select, close the menu, then hold the new key or controller button for 1 second (10 s to do it).",
-					function()
-						SLOW.cap = { slot = sl, t = 12.0, hold = 0.0, cand = nil :: string?, pad = false }
-						SLOW.relabel()
-						notice("Bank Heist Mod", "Close the menu, then hold the new key or button for " .. sl.name .. " for 1 second.")
-					end)
-			end
-			controls:add_action("key_reset", "Reset keys and buttons", "Back to the keys in the settings file.", function()
-				for k, v in SLOW.DEF do CFG[k] = v end
-				SLOW.cap, SLOW.rebind = nil, true
-				SLOW.relabel()
-				SLOW.save_settings()
-			end)
+			local MissionMenu = require("bhm_menu_mission")
+			local InventoryMenu = require("bhm_menu_inventory")
+			local AudioMenu = require("bhm_menu_audio")
+			local DebugMenu = require("bhm_menu_debug")
+			local ControlsMenu = require("bhm_menu_controls")
+			local menu_context = {
+				STORY = STORY, SLOW = SLOW, CFG = CFG, KIT = KIT, YAS = YAS,
+				yas_give = yas_give, notice = notice, log_ = log_,
+			}
+			MissionMenu(mission, menu_context)
+			InventoryMenu(inventory, menu_context)
+			AudioMenu(audio, menu_context)
+			DebugMenu(debug, menu_context)
+			ControlsMenu(controls, menu_context)
 
 			SLOW.xyz_menu(bridge)
 			bridge:sync(true)
