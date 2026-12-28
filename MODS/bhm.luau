@@ -3757,8 +3757,20 @@ local function zone_spawn_helicopter(Z: any, player_ped: any, step: number): ()
 					local target_len = math.sqrt(tx * tx + ty * ty + tz * tz)
 					if target_len > 0.001 then
 						tx, ty, tz = tx / target_len, ty / target_len, tz / target_len
-						dx_s = rx * tx + ry * ty + rz * tz
-						dy_s = -(ux * tx + uy * ty + uz * tz)
+						local right_dot = rx * tx + ry * ty + rz * tz
+						local up_dot = ux * tx + uy * ty + uz * tz
+						local forward_dot = fx * tx + fy * ty + fz * tz
+						-- Perspective reverses the projected direction for targets
+						-- behind the camera. Without this sign correction, the arrow
+						-- points to the mirrored side of the screen.
+						local perspective_sign = if forward_dot < 0.0 then -1.0 else 1.0
+						dx_s = right_dot * perspective_sign
+						dy_s = -up_dot * perspective_sign
+						-- Exact rear-axis alignment has no finite screen projection.
+						-- Resolve that singular case consistently as straight down.
+						if math.abs(dx_s) < 0.0001 and math.abs(dy_s) < 0.0001 and forward_dot < 0.0 then
+							dy_s = 1.0
+						end
 					end
 				end
 				if math.abs(dx_s) > 0.0001 or math.abs(dy_s) > 0.0001 then
