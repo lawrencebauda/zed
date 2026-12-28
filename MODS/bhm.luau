@@ -2669,12 +2669,12 @@ local function evac_scan_seed(bank_index: number, v: any, x: number, y: number, 
 	evac_add_candidate(bank_index, v, seed)
 end
 
-local function evac_scan_active_zone(bank_index: number): ()
+local function evac_scan_active_zone(bank_index: number, tile_index: number): ()
 	local Z = SLOW.heist and SLOW.heist.zones and SLOW.heist.zones[bank_index]
 	local v = VAULTS[bank_index]
 	if not Z or not v then return end
-	-- Tile the full active red-zone footprint with overlapping 55 m searches.
-	-- This catches civilians who re-enter from any side, not only near the bank.
+	-- Spread the nine overlapping searches across scan intervals. This covers
+	-- the complete red-zone footprint without issuing nine native scans at once.
 	local radius = math.max(0.0, Z.r or 0.0) * 0.68
 	local offsets = {
 		{ 0.0, 0.0 }, { radius, 0.0 }, { -radius, 0.0 },
@@ -2684,9 +2684,8 @@ local function evac_scan_active_zone(bank_index: number): ()
 		{ radius * 0.7071, -radius * 0.7071 },
 		{ -radius * 0.7071, -radius * 0.7071 },
 	}
-	for _, offset in ipairs(offsets) do
-		evac_scan_seed(bank_index, v, Z.x + offset[1], Z.y + offset[2], Z.z)
-	end
+	local offset = offsets[((tile_index - 1) % #offsets) + 1]
+	evac_scan_seed(bank_index, v, Z.x + offset[1], Z.y + offset[2], Z.z)
 end
 
 local function evac_scan_bank(bank_index: number): ()
@@ -2713,6 +2712,7 @@ function SLOW.evac_start(bank_index: number): ()
 		count = 0,
 		scan_left = math.max(0.0, CFG.civilian_evacuation_scan_seconds or 8.0),
 		scan_accum = 0.0,
+		zone_scan_index = 1,
 	}
 	log_("civilian evacuation started for bank " .. tostring(bank_index) .. " (bank guards excluded)")
 	evac_scan_bank(bank_index)
@@ -2733,30 +2733,38 @@ function SLOW.evac_tick(dt: number): ()
 			if E.scan_accum >= scan_interval and (E.scan_left > 0 or redzone_active) then
 				E.scan_accum = 0.0
 				if E.scan_left > 0 then
-					E.scan_left = math.max(0.0, E.scan_left - step)
+					E.scan_left = math.max(0.0, E.scan_left - scan_interval)
+					evac_scan_bank(bank_index)
 				end
-				evac_scan_bank(bank_index)
-				if redzone_active then evac_scan_active_zone(bank_index) end
+				if redzone_active then
+					evac_scan_active_zone(bank_index, E.zone_scan_index or 1)
+					E.zone_scan_index = ((E.zone_scan_index or 1) % 9) + 1
+				end
 			end
 			for ped, state in pairs(E.peds) do
-				if not evac_valid_ped(ped) or evac_is_exempt(ped) then
-					E.peds[ped] = nil
-				else
-					local px, py, pz = nat(N.GET_ENTITY_COORDS, ped, true)
-					if type(px) == "number" then
-						local inside_bank = SLOW.in_bank(v, px, py, pz)
-						local inside_zone = evac_inside_active_zone(bank_index, px, py)
-						if not inside_bank and not inside_zone then
-							-- Only release after clearing both the bank footprint and
-							-- active red-zone radius; then restore ambient wandering.
+				-- Native validity, model and coordinate queries are expensive. A
+				-- 0.5 s cadence is sufficient for boundary/re-entry enforcement.
+				state.check = (state.check or 0.0) + step
+				if state.check >= 0.5 then
+					state.check = 0.0
+					if not evac_valid_ped(ped) or evac_is_exempt(ped) then
+						E.peds[ped] = nil
+						E.count = math.max(0, E.count - 1)
+					else
+						local px, py, pz = nat(N.GET_ENTITY_COORDS, ped, true)
+						if type(px) == "number" then
+							local inside_bank = SLOW.in_bank(v, px, py, pz)
+							local inside_zone = evac_inside_active_zone(bank_index, px, py)
+							if not inside_bank and not inside_zone then
+							-- Release after clearing both boundaries; restore ambient
+							-- wandering once, then stop tracking this civilian.
 							pcall(NpcDirector.set_ambient_wander, ped)
 							E.peds[ped] = nil
+							E.count = math.max(0, E.count - 1)
 						else
-							state.reissue = (state.reissue or 0.0) + step
+							state.reissue = (state.reissue or 0.0) + 0.5
 							if state.reissue >= (CFG.civilian_evacuation_reissue_seconds or 2.0) then
 								state.reissue = 0.0
-								-- Red-zone enforcement prevents civilians resuming a
-								-- chair/ambient scenario and walking back into the bank.
 								evac_order_flee(ped)
 							end
 						end
