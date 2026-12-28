@@ -2,7 +2,7 @@
 -- Copyright (c) 2026 the Bank Heist Mod authors. MIT License (see LICENSE). Needs VISE 0.6.0; the vault alarm hook is bhm-alarm-guard.asi.
 
 local RELEASE = true
-local MOD_VERSION = "1.0.11"
+local MOD_VERSION = "1.0.12"
 
 local CFG = {
 	dev_keys = false, -- Ctrl+Numpad set-up keys and Ctrl+arrow drill nudges (for mapping)
@@ -33,7 +33,10 @@ local CFG = {
 	zone_cruiser_spawn_dist = 85.0, -- distance outside the red zone to spawn responding cruisers
 	zone_cruiser_speed = 38.0, -- urgent response speed in m/s
 	zone_cruiser_driving_style = 786468, -- rushed: ignore red lights and drive around traffic; no law-abiding stop flags
-	zone_arrival_radius = 7.0, -- cruiser must get within 7 m of its bank-side road node before officers dismount
+	-- POLICE CRUISER PARKING (EDIT THESE)
+	zone_parking_radius = 25.0, -- PARKING RADIUS: preferred distance in metres from bank centre to each cruiser's parking node
+	zone_parking_separation = 22.0, -- minimum metres between cruiser parking nodes so units do not share an endpoint
+	zone_arrival_radius = 7.0, -- dismount only when cruiser is within this many metres of its assigned parking node
 	zone_foot_patrol_refresh = 24.0, -- seconds between foot patrol task refreshes
 	zone_player_engage = true, -- engage wanted players inside this active red zone
 	-- notice shown when time runs out while you are outside the bank
@@ -2700,21 +2703,23 @@ local function zone_spawn_fail(Z: any, why: string): ()
 end
 
 local function zone_find_bank_road_node(Z: any, slot: number): (number?, number?, number?, number?)
-	-- Give each cruiser a distinct road-node sector around the bank perimeter.
+	-- Assign each unit its own approach sector and reject reused road nodes.
+	-- GET_CLOSEST_VEHICLE_NODE can return the same junction for many sample points;
+	-- a hard separation check plus wider fallback rings prevents shared endpoints.
 	local slots = math.max(1, CFG.zone_cruisers_max or 3)
 	local desired = ((slot - 1) * (2.0 * math.pi / slots)) + (Z.destination_rotation or 0.0)
-	-- Aim for the inner edge of the bank's red zone, not a distant outer ring.
-	-- Search progressively farther only when the road graph has no closer node.
-	local zone_radius = Z.r or 25.0
-	local target_radius = math.max(6.0, zone_radius * 0.30)
-	local radii = { target_radius, target_radius + 5.0, target_radius + 10.0,
-		target_radius + 15.0, target_radius + 20.0, target_radius + 25.0 }
+	local target_radius = math.max(6.0, CFG.zone_parking_radius or 25.0)
+	local separation_min = math.max(5.0, CFG.zone_parking_separation or 22.0)
+	local radii = { target_radius, target_radius + 10.0, target_radius + 20.0,
+		target_radius + 30.0, target_radius + 40.0, target_radius + 55.0,
+		target_radius + 70.0, target_radius + 85.0 }
 	local best_x, best_y, best_z, best_h = nil, nil, nil, nil
 	local best_score = math.huge
+	local best_separation = 0.0
 	Z.dispatch_destinations = Z.dispatch_destinations or {}
 	for _, radius in ipairs(radii) do
-		for n = 1, 24 do
-			local a = (n - 1) * (2.0 * math.pi / 24.0)
+		for n = 1, 36 do
+			local a = (n - 1) * (2.0 * math.pi / 36.0)
 			local qx, qy = Z.x + math.cos(a) * radius, Z.y + math.sin(a) * radius
 			local pos, heading = buffer.create(16), buffer.create(4)
 			local ok, found = pcall(vise.native.call,
@@ -2726,22 +2731,27 @@ local function zone_find_bank_road_node(Z: any, slot: number): (number?, number?
 				local d = math.sqrt(dx * dx + dy * dy)
 				local angle = math.atan2(dy, dx)
 				local delta = math.abs((angle - desired + math.pi) % (2.0 * math.pi) - math.pi)
-				-- Strongly prefer the closest usable road node to the bank while
-				-- retaining separate approach sectors for the other cruisers.
-				local score = delta * 16.0 + math.abs(d - target_radius) * 5.0
+				local nearest_other = math.huge
 				for other_slot, other in pairs(Z.dispatch_destinations) do
 					if other_slot ~= slot and other then
 						local ox, oy = x - other.x, y - other.y
-						local separation = math.sqrt(ox * ox + oy * oy)
-						if separation < 18.0 then score += (18.0 - separation) * 12.0 end
+						nearest_other = math.min(nearest_other, math.sqrt(ox * ox + oy * oy))
 					end
 				end
-				if d <= zone_radius + 10.0 and score < best_score then
-					best_x, best_y, best_z = x, y, z
-					best_h, best_score = buffer.readf32(heading, 0), score
+				-- Do not allow two cruisers to receive the same (or nearby) node.
+				if nearest_other >= separation_min and d <= target_radius + 90.0 then
+					local score = delta * 24.0 + math.abs(d - target_radius) * 1.5
+					if score < best_score then
+						best_x, best_y, best_z = x, y, z
+						best_h, best_score, best_separation = buffer.readf32(heading, 0), score, nearest_other
+					end
 				end
 			end
 		end
+	end
+	if best_x ~= nil then
+		log_(string.format("[bhm] unique parking node selected bank=%d slot=%d radius=%.1fm nearest_unit=%.1fm",
+			Z.i, slot, dist(best_x, best_y, best_z, Z.x, Z.y, Z.z), best_separation))
 	end
 	return best_x, best_y, best_z, best_h
 end
@@ -2763,9 +2773,9 @@ local function zone_start_bank_route(Z: any, P: any): boolean
 	Z.dispatch_destinations = Z.dispatch_destinations or {}
 	Z.dispatch_destinations[slot] = { x = target_x, y = target_y, z = target_z }
 	local bank_distance = dist(target_x, target_y, target_z, Z.x, Z.y, Z.z)
-	log_(string.format("[bhm] dispatch road node bank=%d slot=%d style=%d node=(%.1f,%.1f,%.1f) bank_dist=%.1fm zone_r=%.1fm heading=%.1f",
+	log_(string.format("[bhm] dispatch road node bank=%d slot=%d style=%d node=(%.1f,%.1f,%.1f) bank_dist=%.1fm parking_radius=%.1fm separation=%.1fm heading=%.1f",
 		Z.i, slot, CFG.zone_cruiser_driving_style or 786468, target_x, target_y, target_z,
-		bank_distance, Z.r or 25.0, target_h or 0.0))
+		bank_distance, CFG.zone_parking_radius or 25.0, CFG.zone_parking_separation or 22.0, target_h or 0.0))
 	local ok_task, task_err = pcall(vise.native.call, SLOW.N_TASK_VEH_DRIVE[1], SLOW.N_TASK_VEH_DRIVE[2],
 		P.driver, P.vehicle, target_x, target_y, target_z, CFG.zone_cruiser_speed or 38.0, 1, P.vehicle_model, CFG.zone_cruiser_driving_style or 786468, 5.0, -1.0)
 	if not ok_task then
