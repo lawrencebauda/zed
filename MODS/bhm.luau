@@ -4670,7 +4670,9 @@ vise.on_tick(function(dt: number)
 		local rv = VAULTS[i]
 		if done and rv and SLOW.to(rv, "leave", x, y, z) > CFG.leave_radius then
 			S.robbed[i] = nil
-			if not S.reported and not S.job_wanted then
+			-- A completed robbery with a live/expired heist timer must retain GTA's
+			-- native crime and witness pipeline; never auto-absolve that getaway.
+			if not S.reported and not S.job_wanted and not SLOW.heist.seen[i] and not SLOW.heist.rung[i] then
 				SLOW.absolve_wait = true
 			end
 		end
