@@ -2672,7 +2672,27 @@ function SLOW.panic_bank_npcs(vi: number, v, contained: boolean?): ()
 		end
 	end
 	SLOW.panic_total = SLOW.panic_total + queued
-	log_(string.format("bank panic: queued %d interior NPC(s), %d securityguardbank guard(s); civilians evacuated, authorized responders retained at bank %d (%d live peds)", queued, security_queued, vi, #peds))
+	log_(string.format("bank panic: queued %d interior NPC(s), %d securityguardbank guard(s); %s at bank %d (%d live peds)",
+		queued, security_queued, contained == true and "50/50 civilian panic response" or "civilian evacuation", vi, #peds))
+end
+
+function SLOW.panic_evacuate_remaining(vi: number, v): ()
+	if not WORLD_HELPERS or type(WORLD_HELPERS.get_all_peds) ~= "function" then return end
+	local ok, peds = pcall(WORLD_HELPERS.get_all_peds)
+	if not ok or type(peds) ~= "table" then return end
+	SLOW.panic_civilians[vi] = SLOW.panic_civilians[vi] or {}
+	for _, npc in ipairs(peds) do
+		if npc ~= player() and vise.native.handle_valid(npc)
+			and nat(N.IS_PED_A_PLAYER, npc) ~= true and not is_bank_authorized_ped(npc) then
+			local px, py, pz = nat(N.GET_ENTITY_COORDS, npc, true)
+			if type(px) == "number" and dist(px, py, pz, v.door.x, v.door.y, v.door.z) <= 35.0
+				and npc_in_bank_interior(vi, v, px, py, pz) then
+				SLOW.panic_civilians[vi][npc] = true
+				table.insert(SLOW.panic_queue, { ped = npc, x = v.door.x, y = v.door.y, z = v.door.z, bank = vi, police = false, hold = false })
+			end
+		end
+	end
+	log_("bank panic: player exited red zone; all remaining civilians ordered to evacuate bank " .. tostring(vi))
 end
 
 vise.on_tick(function(_dt: number)
@@ -4943,6 +4963,11 @@ vise.on_tick(function(dt: number)
 					end
 				end
 				if not within then
+					if SLOW.panic_contained[Z.i] == true then
+						SLOW.panic_contained[Z.i] = false
+						local bank = VAULTS[Z.i]
+						if bank then SLOW.panic_evacuate_remaining(Z.i, bank) end
+					end
 					Z.armed = true -- someone already inside the circle at zero has to leave it first
 				elseif Z.armed then
 					Z.armed = false
