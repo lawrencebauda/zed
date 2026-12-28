@@ -216,6 +216,38 @@ local CFG = {
 	drill_yaw = 95.0,              -- drill turned from Lucia's heading (degrees)
 }
 
+-- Normalize externally edited CFG values once at load. Invalid values fall back
+-- to the shipped defaults; bounded values cannot create unbounded scans/spawns.
+do
+	local numeric = {
+		heist_seconds = { 10, 0, 3600 }, wanted_on_alarm = { 4, 1, 5 },
+		civilian_evacuation_scan_radius = { 55.0, 5.0, 250.0 },
+		civilian_evacuation_scan_seconds = { 8.0, 0.0, 120.0 },
+		civilian_evacuation_scan_interval = { 0.75, 0.1, 10.0 },
+		civilian_evacuation_max_peds = { 64, 1, 64 },
+		civilian_evacuation_reissue_seconds = { 2.0, 0.5, 30.0 },
+		zone_patrol_refresh = { 5.0, 1.0, 60.0 }, zone_cruisers_max = { 3, 0, 12 },
+		zone_helicopter_range_multiplier = { 1.0, 0.1, 5.0 },
+		zone_helicopter_path_segments = { 36, 8, 72 },
+		zone_helicopter_sight_range = { 450.0, 25.0, 2000.0 },
+		zone_helicopter_suspicion_seconds = { 1.5, 0.1, 30.0 },
+		robbery_cooldown_seconds = { 300, 0, 86400 }, red_zone_seconds = { 300, 1, 86400 },
+		leave_radius = { 120.0, 5.0, 2000.0 },
+	}
+	for key, rule in pairs(numeric) do
+		local value = tonumber(CFG[key])
+		if value == nil or value ~= value or value == math.huge or value == -math.huge then value = rule[1] end
+		value = math.clamp(value, rule[2], rule[3])
+		if key == "wanted_on_alarm" or key == "civilian_evacuation_max_peds"
+			or key == "zone_cruisers_max" or key == "zone_helicopter_path_segments" then value = math.floor(value) end
+		CFG[key] = value
+	end
+	for _, key in ipairs({ "civilian_evacuation", "civilian_redzone_reentry_block", "zone_patrol_enabled",
+		"zone_helicopter_enabled", "zone_helicopter_path_esp", "responding_unit_esp" }) do
+		if type(CFG[key]) ~= "boolean" then CFG[key] = true end
+	end
+end
+
 -- ============================================================================
 -- EDIT HERE: screen text and layout. Save the file and reload the script.
 -- Keep every %d / %s in a line, in the same order (%% shows a % sign).
@@ -2656,7 +2688,7 @@ local function evac_add_candidate(bank_index: number, v: any, ped: string): ()
 	if not SLOW.in_bank(v, px, py, pz) and not evac_inside_active_zone(bank_index, px, py) then return end
 	if E.count >= (CFG.civilian_evacuation_max_peds or 64) then return end
 	if evac_order_flee(ped) then
-		E.peds[ped] = { reissue = 0.0 }
+		E.peds[ped] = { reissue = 0.0, check = 0.0 }
 		E.count += 1
 	end
 end
@@ -2802,7 +2834,7 @@ function SLOW.evac_tick(dt: number): ()
 			E.scan_accum += step
 			local scan_interval = CFG.civilian_evacuation_scan_interval or 0.75
 			if E.scan_accum >= scan_interval and (E.scan_left > 0 or redzone_active) then
-				E.scan_accum = 0.0
+				E.scan_accum -= scan_interval
 				if E.scan_left > 0 then
 					E.scan_left = math.max(0.0, E.scan_left - scan_interval)
 					evac_scan_bank(bank_index)
@@ -2818,7 +2850,7 @@ function SLOW.evac_tick(dt: number): ()
 				state.check = (state.check or 0.0) + step
 				if state.check >= 0.5 then
 					state.check = 0.0
-					if not evac_valid_ped(ped) or evac_is_exempt(ped) then
+					if not evac_valid_ped(ped) then
 						E.peds[ped] = nil
 						E.count = math.max(0, E.count - 1)
 					else
@@ -2982,7 +3014,7 @@ local function zone_entity_exists(ent: any): boolean
 	return ok and exists == true
 end
 
-local function responding_unit_esp_sync(): ()
+local function responding_unit_esp_sync(dt: number?): ()
 	if CFG.responding_unit_esp ~= true and CFG.zone_helicopter_path_esp ~= true then
 		debug_cop_esp_clear()
 		table.clear(SLOW.responding_esp_items)
@@ -2995,14 +3027,28 @@ local function responding_unit_esp_sync(): ()
 	else
 		-- Entity labels/blips are populated only when the unit ESP toggle is enabled.
 	end
+	-- ESP is diagnostic UI, not gameplay logic. Rebuild at 10 Hz instead of
+	-- allocating lists and projecting every tracked entity on every game frame.
+	SLOW.responding_esp_sync_accum = (SLOW.responding_esp_sync_accum or 0.0) + math.max(0.0, dt or 0.0)
+	if SLOW.responding_esp_sync_accum < 0.10 then return end
+	SLOW.responding_esp_sync_accum %= 0.10
 	local seen: { [any]: boolean } = {}
+	local exists_cache: { [any]: boolean } = {}
+	local function exists_once(ent: any): boolean
+		if ent == nil then return false end
+		local cached = exists_cache[ent]
+		if cached ~= nil then return cached end
+		local valid = zone_entity_exists(ent)
+		exists_cache[ent] = valid
+		return valid
+	end
 	local items, status, heli_path_items = {}, {}, {}
+	local sx_buf, sy_buf = buffer.create(4), buffer.create(4)
 	local function add_world_dot(wx: number, wy: number, wz: number, kind: string)
-		local sx, sy = buffer.create(4), buffer.create(4)
 		local ok, visible = pcall(vise.native.call, SLOW.N_ESP_WORLD_TO_SCREEN[1], SLOW.N_ESP_WORLD_TO_SCREEN[2],
-			wx, wy, wz, sx, sy)
+			wx, wy, wz, sx_buf, sy_buf)
 		if ok and visible == true then
-			local px, py = buffer.readf32(sx, 0), buffer.readf32(sy, 0)
+			local px, py = buffer.readf32(sx_buf, 0), buffer.readf32(sy_buf, 0)
 			if px >= 0 and px <= 1 and py >= 0 and py <= 1 then
 				table.insert(heli_path_items, { x = px, y = py, kind = kind })
 			end
@@ -3010,16 +3056,15 @@ local function responding_unit_esp_sync(): ()
 	end
 	local function add_entity(ent: any, label: string, colour: number, kind: string)
 		if CFG.responding_unit_esp ~= true then return end
-		if ent == nil or seen[ent] or not zone_entity_exists(ent) then return end
+		if ent == nil or seen[ent] or not exists_once(ent) then return end
 		seen[ent] = true
 		debug_cop_esp_add(ent, colour)
 		local ex, ey, ez = nat(N.GET_ENTITY_COORDS, ent, true)
 		if type(ex) ~= "number" then return end
-		local sx, sy = buffer.create(4), buffer.create(4)
 		local ok, visible = pcall(vise.native.call, SLOW.N_ESP_WORLD_TO_SCREEN[1], SLOW.N_ESP_WORLD_TO_SCREEN[2],
-			ex, ey, ez + (kind == "ped" and 1.15 or 1.8), sx, sy)
+			ex, ey, ez + (kind == "ped" and 1.15 or 1.8), sx_buf, sy_buf)
 		if ok and visible == true then
-			local px, py = buffer.readf32(sx, 0), buffer.readf32(sy, 0)
+			local px, py = buffer.readf32(sx_buf, 0), buffer.readf32(sy_buf, 0)
 			if px >= 0 and px <= 1 and py >= 0 and py <= 1 then
 				table.insert(items, { x = px, y = py, text = label, colour = colour })
 			end
@@ -3064,7 +3109,7 @@ local function responding_unit_esp_sync(): ()
 				end
 				table.insert(status, string.format("BANK %d  |  HELI PATH: R %.0fm  ALT %.0fm", bank, orbit_radius, altitude))
 			end
-			local heli_state = if H and H.vehicle and zone_entity_exists(H.vehicle) then "SPAWNED"
+			local heli_state = if H and H.vehicle and exists_once(H.vehicle) then "SPAWNED"
 				elseif H then "SPAWNING" elseif CFG.zone_helicopter_enabled then "WAITING" else "OFF"
 			line ..= "  |  POLICE HELI: " .. heli_state
 			if H then
@@ -3077,7 +3122,7 @@ local function responding_unit_esp_sync(): ()
 	for bank, Z in pairs(SLOW.heist.zones) do add_group(bank, Z, true) end
 	for bank, R in pairs(SLOW.heist.responses) do add_group(bank, R, false) end
 	for ent, id in pairs(SLOW.responding_unit_blips) do
-		if CFG.responding_unit_esp ~= true or not seen[ent] or not zone_entity_exists(ent) then
+		if CFG.responding_unit_esp ~= true or not seen[ent] or not exists_once(ent) then
 			local b = buffer.create(4)
 			buffer.writei32(b, 0, id)
 			pcall(vise.native.call, "MAP::REMOVE_BLIP", "buf->", b)
@@ -3163,7 +3208,7 @@ if UI then
 					local offset = 19 * k -- distance from the rotor's centre
 					local ax = x + math.cos(angle) * offset - s / 2
 					local ay = y + math.sin(angle) * offset - s / 2
-					Draw.image(arrow, ax + 1.0 * k, ay + 1.5 * k, s, s, { 0, 0, 0, 0.45 * a }, arrow_uv)
+					-- Single-pass arrow rendering: no offset shadow sprite.
 					Draw.image(arrow, ax, ay, s, s, { 255, 255, 255, a }, arrow_uv)
 				end
 			end
@@ -3954,6 +3999,9 @@ end
 
 function SLOW.trip_vault_alarm(vi: number, ped: any, x: number, y: number, z: number, quiet: boolean?, from_zone: boolean?): ()
 	local T = SLOW.heist
+	-- One authoritative transition per vault; duplicate callers cannot restart
+	-- evacuation, sounds, dispatch, or persistence.
+	if type(vi) ~= "number" or vi % 1 ~= 0 or not VAULTS[vi] or T.rung[vi] then return end
 	-- Evacuate civilians only when the actual bank alarm trips.
 	-- Runs for both inside-bank and outside-bank timer expiration.
 	SLOW.evac[vi] = nil -- a finished run must not block the next robbery
@@ -5542,7 +5590,7 @@ vise.on_tick(function(dt: number)
 			end
 		end
 	end
-	responding_unit_esp_sync()
+	responding_unit_esp_sync(dt)
 	SLOW.at = { x = x, y = y, z = z }
 	-- repair: a cap left at 0 (reload or crash while protected) would block every star
 	if SLOW.cap_flag == nil then
