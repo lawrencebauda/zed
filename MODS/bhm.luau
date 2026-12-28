@@ -2718,6 +2718,47 @@ function SLOW.evac_start(bank_index: number): ()
 	evac_scan_bank(bank_index)
 end
 
+-- Bank security guards react directly to an actively wanted player.
+-- Runs on a coarse cadence and only scans while wanted, keeping idle cost negligible.
+SLOW.guard_hostile = SLOW.guard_hostile or { scan = 0.0, engaged = {} :: { [string]: boolean } }
+function SLOW.guard_hostile_tick(player_ped: string, px: number, py: number, pz: number, wanted: number, dt: number): ()
+	if type(wanted) ~= "number" or wanted <= 0 then
+		SLOW.guard_hostile.scan = 0.0
+		return
+	end
+	local H = SLOW.guard_hostile
+	H.scan = (H.scan or 0.0) + math.max(0.0, dt or 0.0)
+	if H.scan < 0.5 then return end
+	H.scan = 0.0
+	local closest = buffer.create(16)
+	local ok, found = pcall(vise.native.call, "PED::GET_CLOSEST_PED",
+		"v3,f32,b,b,buf,b,b,b,b->b", px, py, pz, 35.0,
+		false, false, closest, false, false, false, false)
+	if not ok or found ~= true then return end
+	local seed = buffer.tostring(closest)
+	if not vise.native.handle_valid(seed) then return end
+	local function engage_guard(guard: string): ()
+		if H.engaged[guard] or not evac_valid_ped(guard) or not evac_is_exempt(guard) then return end
+		local gx, gy, gz = nat(N.GET_ENTITY_COORDS, guard, true)
+		if type(gx) ~= "number" or dist(px, py, pz, gx, gy, gz) > 35.0 then return end
+		if NpcDirector.set_combat_target(guard, player_ped) then
+			H.engaged[guard] = true
+			log_("bank security: guard engaged wanted player")
+		end
+	end
+	engage_guard(seed)
+	local max_peds = 64
+	local nearby = buffer.create(4 + max_peds * 16)
+	buffer.writei32(nearby, 0, max_peds)
+	local ok_nearby, count = pcall(vise.native.call, "PED::GET_PED_NEARBY_PEDS", "h,buf,i32->i32", seed, nearby, -1)
+	if not ok_nearby or type(count) ~= "number" then return end
+	count = math.min(max_peds, math.max(0, math.floor(count)))
+	for index = 0, count - 1 do
+		local guard = buffer.readstring(nearby, 4 + index * 16, 16)
+		if vise.native.handle_valid(guard) then engage_guard(guard) end
+	end
+end
+
 function SLOW.evac_tick(dt: number): ()
 	if CFG.civilian_evacuation ~= true then return end
 	local step = math.max(0.0, dt or 0.0)
@@ -4742,6 +4783,8 @@ vise.on_tick(function(dt: number)
 		end
 		-- Evacuation is independent of red-zone creation and player distance.
 		SLOW.evac_tick(step)
+		-- Guards become hostile when the player is wanted within their local area.
+		SLOW.guard_hostile_tick(ped, x, y, z, w, step)
 		for zi, Z in pairs(T.zones) do
 			Z.left -= step
 			SLOW.zone_blink(Z, step)
