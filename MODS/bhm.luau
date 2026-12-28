@@ -3,7 +3,7 @@
 
 local RELEASE = true
 local NpcDirector = require("npc_director") -- VISE v1.2.0 guarded civilian behavior presets
-local MOD_VERSION = "1.0.12"
+local MOD_VERSION = "1.0.13"
 
 -- BANK SECURITY GUARD PED MODELS (REFERENCE)
 -- Female: s_f_x_aa_securityguardbank_00
@@ -4696,6 +4696,7 @@ vise.on_tick(function(dt: number)
 			S.job = nil
 		elseif S.calm >= 3.0 and nat(N.WITNESSES, ped) ~= true and not in_bank_interior(S.job, jv, x, y, z) then
 			local completed_robbery = S.robbed[S.job] == true
+				or SLOW.heist.seen[S.job] == true or SLOW.heist.rung[S.job] == true
 			S.job = nil
 			if completed_robbery then
 				-- Cutting the security PC must not erase GTA's native witness/crime
