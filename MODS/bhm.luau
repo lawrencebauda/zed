@@ -39,6 +39,8 @@ local CFG = {
 	civilian_evacuation_scan_seconds = 8.0, -- keep discovering civilians briefly after alarm activation
 	civilian_evacuation_scan_interval = 0.75, -- seconds between discovery passes
 	civilian_evacuation_max_peds = 64, -- per-bank tracking cap
+	civilian_redzone_reentry_block = true, -- repeatedly drive civilians back out while the bank red zone is active
+	civilian_evacuation_reissue_seconds = 2.0, -- reassert flee task if an ambient scenario interrupts it
 	zone_patrol_refresh = 6.0,     -- seconds between police patrol/response dispatches in an active red zone
 	zone_cruisers_max = 3,         -- max active cruiser responses per red zone
 	zone_cruiser_spawn_dist = 85.0, -- distance outside the red zone to spawn responding cruisers
@@ -2602,18 +2604,30 @@ local function evac_is_exempt(ped: string): boolean
 	return type(model) == "string" and SECURITY_GUARD_MODEL_HASHES[string.upper(model)] == true
 end
 
+local function evac_inside_active_zone(bank_index: number, px: number, py: number): boolean
+	local Z = SLOW.heist and SLOW.heist.zones and SLOW.heist.zones[bank_index]
+	if not Z or CFG.civilian_redzone_reentry_block ~= true then return false end
+	local dx, dy = px - Z.x, py - Z.y
+	return dx * dx + dy * dy <= Z.r * Z.r
+end
+
+local function evac_order_flee(ped: string): boolean
+	-- Interrupt seated/phone/ambient scenario tasks first; otherwise they can
+	-- keep the ped locked in its chair while the flee task silently loses priority.
+	pcall(NpcDirector.clear_tasks, ped, true)
+	local ok_call, result = pcall(NpcDirector.set_flee_from_player, ped, nil, 0)
+	return ok_call and result == true
+end
+
 local function evac_add_candidate(bank_index: number, v: any, ped: string): ()
 	local E = SLOW.evac[bank_index]
 	if not E or E.peds[ped] or not evac_valid_ped(ped) or evac_is_exempt(ped) then return end
 	local px, py, pz = nat(N.GET_ENTITY_COORDS, ped, true)
-	if type(px) ~= "number" or not SLOW.in_bank(v, px, py, pz) then return end
+	if type(px) ~= "number" then return end
+	if not SLOW.in_bank(v, px, py, pz) and not evac_inside_active_zone(bank_index, px, py) then return end
 	if E.count >= (CFG.civilian_evacuation_max_peds or 64) then return end
-
-	-- VISE npc_director wraps the verified TASK_FLEE_PED ABI, restores ambient
-	-- reactivity, and catches native faults. No security ped reaches this call.
-	local ok_call, result = pcall(NpcDirector.set_flee_from_player, ped, nil, 0)
-	if ok_call and result == true then
-		E.peds[ped] = true
+	if evac_order_flee(ped) then
+		E.peds[ped] = { reissue = 0.0 }
 		E.count += 1
 	end
 end
@@ -2692,29 +2706,45 @@ function SLOW.evac_tick(dt: number): ()
 		if not v then
 			SLOW.evac[bank_index] = nil
 		else
+			local Z = SLOW.heist and SLOW.heist.zones and SLOW.heist.zones[bank_index]
+			local redzone_active = Z ~= nil and CFG.civilian_redzone_reentry_block == true
 			E.scan_accum += step
-			if E.scan_left > 0 and E.scan_accum >= (CFG.civilian_evacuation_scan_interval or 0.75) then
+			local scan_interval = CFG.civilian_evacuation_scan_interval or 0.75
+			if E.scan_accum >= scan_interval and (E.scan_left > 0 or redzone_active) then
 				E.scan_accum = 0.0
-				E.scan_left = math.max(0.0, E.scan_left - step)
+				if E.scan_left > 0 then
+					E.scan_left = math.max(0.0, E.scan_left - step)
+				end
 				evac_scan_bank(bank_index)
 			end
-			for ped in pairs(E.peds) do
+			for ped, state in pairs(E.peds) do
 				if not evac_valid_ped(ped) or evac_is_exempt(ped) then
 					E.peds[ped] = nil
 				else
 					local px, py, pz = nat(N.GET_ENTITY_COORDS, ped, true)
-					if type(px) == "number" and not SLOW.in_bank(v, px, py, pz) then
-						-- Release the flee task at the boundary and return civilians
-						-- to ordinary ambient wandering/reactive world events.
-						pcall(NpcDirector.set_ambient_wander, ped)
-						E.peds[ped] = nil
+					if type(px) == "number" then
+						local inside_bank = SLOW.in_bank(v, px, py, pz)
+						local inside_zone = evac_inside_active_zone(bank_index, px, py)
+						if not inside_bank and not inside_zone then
+							-- Only release after clearing both the bank footprint and
+							-- active red-zone radius; then restore ambient wandering.
+							pcall(NpcDirector.set_ambient_wander, ped)
+							E.peds[ped] = nil
+						else
+							state.reissue = (state.reissue or 0.0) + step
+							if state.reissue >= (CFG.civilian_evacuation_reissue_seconds or 2.0) then
+								state.reissue = 0.0
+								-- Red-zone enforcement prevents civilians resuming a
+								-- chair/ambient scenario and walking back into the bank.
+								evac_order_flee(ped)
+							end
+						end
 					end
 				end
 			end
 		end
 	end
 end
-
 -- countdown, bottom right. seen: countdown started. rung: the alarm has gone off (cannot be cut again)
 SLOW.heist = { zones = {} :: { [number]: any }, timers = {} :: { [number]: number }, fires = {} :: { [number]: number }, vi = nil :: number?, left = 0.0, seen = {} :: { [number]: boolean }, rung = {} :: { [number]: boolean },
 	focus = nil :: number?, fire = nil :: number?, t = 0.0, w = 0, pin = 0.0, veil = 0.0 }
