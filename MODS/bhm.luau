@@ -2815,6 +2815,7 @@ function SLOW.evac_tick(dt: number): ()
 		end
 	end
 end
+end
 -- countdown, bottom right. seen: countdown started. rung: the alarm has gone off (cannot be cut again)
 SLOW.heist = { zones = {} :: { [number]: any }, timers = {} :: { [number]: number }, fires = {} :: { [number]: number }, vi = nil :: number?, left = 0.0, seen = {} :: { [number]: boolean }, rung = {} :: { [number]: boolean },
 	focus = nil :: number?, fire = nil :: number?, t = 0.0, w = 0, pin = 0.0, veil = 0.0 }
