@@ -2,7 +2,7 @@
 -- Copyright (c) 2026 the Bank Heist Mod authors. MIT License (see LICENSE). Needs VISE 1.2.0; the vault alarm hook is bhm-alarm-guard.asi.
 
 local RELEASE = true
-local MOD_VERSION = "1.0.18"
+local MOD_VERSION = "1.0.19"
 
 local CFG = {
 	dev_keys = false, -- Ctrl+Numpad set-up keys and Ctrl+arrow drill nudges (for mapping)
@@ -2600,20 +2600,19 @@ function SLOW.panic_bank_npcs(vi: number, v): ()
 				local px, py, pz = nat(N.GET_ENTITY_COORDS, npc, true)
 				if type(px) == "number" and dist(px, py, pz, v.door.x, v.door.y, v.door.z) <= 35.0
 					and npc_in_bank_interior(vi, v, px, py, pz) then
-					local group = nat(N.GET_PED_RELATIONSHIP_GROUP_HASH, npc)
-					-- Protect bank security as well as COP-group officers: Guardia/security
-					-- guards use a separate relationship group, and armed guards may use
-					-- other groups depending on the bank's population setup.
-					local armed = nat(N.IS_PED_ARMED, npc, 7) == true
-					local security = group == 0xA49E591C or group == 0x2B2C5C38 or armed
-					table.insert(SLOW.panic_queue, { ped = npc, x = v.door.x, y = v.door.y, z = v.door.z, bank = vi, police = security })
+					-- Every ped inside the bank interior is protected from the native alarm's
+					-- panic response. The game does not expose a reliable security-guard
+					-- discriminator for every bank population/model, so group/weapon checks
+					-- can miss unarmed guards. Hold all interior occupants in an alert posture
+					-- rather than risk assigning TASK_FLEE_COORD to a bank security guard.
+					table.insert(SLOW.panic_queue, { ped = npc, x = v.door.x, y = v.door.y, z = v.door.z, bank = vi, police = true })
 					queued += 1
 				end
 			end
 		end
 	end
 	SLOW.panic_total = SLOW.panic_total + queued
-	log_(string.format("bank panic: queued %d interior NPC(s) at bank %d from %d live peds (police/security-group and armed guards are held alert)", queued, vi, #peds))
+	log_(string.format("bank panic: queued %d interior NPC(s) at bank %d from %d live peds (all bank occupants held alert; no interior flee tasks)", queued, vi, #peds))
 end
 
 vise.on_tick(function(_dt: number)
