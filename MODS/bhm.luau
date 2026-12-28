@@ -1,8 +1,8 @@
 -- bhm.luau — Bank Heist Mod: rob the 8 bank vaults of Leonida yourself (VISE Luau script, GTA VI 1.0.2.1, single player)
--- Copyright (c) 2026 the Bank Heist Mod authors. MIT License (see LICENSE). Needs VISE 0.6.0; the vault alarm hook is bhm-alarm-guard.asi.
+-- Copyright (c) 2026 the Bank Heist Mod authors. MIT License (see LICENSE). Needs VISE 1.2.0; the vault alarm hook is bhm-alarm-guard.asi.
 
 local RELEASE = true
-local MOD_VERSION = "1.0.16"
+local MOD_VERSION = "1.0.17"
 
 local CFG = {
 	dev_keys = false, -- Ctrl+Numpad set-up keys and Ctrl+arrow drill nudges (for mapping)
@@ -342,11 +342,18 @@ local N = {
 	OFFSET_IN_WORLD = { "ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", "h,v3->v3" },
 	DELETE_OBJECT = { "OBJECT::DELETE_OBJECT", "buf->" },
 	ENTITY_EXISTS = { "ENTITY::DOES_ENTITY_EXIST", "h->b" },
+	IS_PED_A_PLAYER = { "PED::IS_PED_A_PLAYER", "h->b" },
+	TASK_FLEE_COORD = { "TASK::TASK_FLEE_COORD", "h,v3,i32,i32->" },
 	NEAREST_SITE = { "0x9CC1940246AC4957", "v3,f32,b,b->u32" },
 	RESET_SITE = { "0xEF59D745E01C1081", "u32->" },
 	SET_VISIBLE = { "0x37B27ED0E86B4B03", "h,b->" },
 	SET_COLLISION = { "0xF6BAC47309907DF6", "h,b,b,b->" },
 }
+local WORLD_HELPERS = nil
+local WORLD_HELPERS_OK, WORLD_HELPERS_MOD = pcall(function() return require("world_helpers") end)
+if WORLD_HELPERS_OK and type(WORLD_HELPERS_MOD) == "table" then
+	WORLD_HELPERS = WORLD_HELPERS_MOD
+end
 local NAMES_RESOLVED = false
 local function resolve_names(): ()
 	if NAMES_RESOLVED then return end
@@ -2539,6 +2546,70 @@ local function in_bank_interior(vi: number, v, x: number, y: number, z: number):
 	return INB.inside
 end
 
+-- Snapshot the live ped pool once when the native bank alarm actually fires. Filter
+-- to this bank interior, then issue flee-from-alarm tasks in small tick batches.
+SLOW.panic_started = SLOW.panic_started or {}
+SLOW.panic_queue = SLOW.panic_queue or {}
+SLOW.panic_total = SLOW.panic_total or 0
+local function is_bhm_response_officer(ped): boolean
+	for _, Z in pairs(SLOW.heist.zones or {}) do
+		for _, officer in ipairs(Z.cops or {}) do
+			if officer == ped then return true end
+		end
+	end
+	return false
+end
+
+function SLOW.panic_bank_npcs(vi: number, v): ()
+	if SLOW.panic_started[vi] then return end
+	SLOW.panic_started[vi] = true
+	if not WORLD_HELPERS or type(WORLD_HELPERS.get_all_peds) ~= "function" then
+		log_("bank panic: VISE world_helpers unavailable; install VISE 1.2.0 or newer")
+		return
+	end
+	local ok, peds = pcall(WORLD_HELPERS.get_all_peds)
+	if not ok or type(peds) ~= "table" then
+		log_("bank panic: ped-pool snapshot failed: " .. tostring(peds))
+		return
+	end
+	local me = player()
+	local queued = 0
+	for _, npc in ipairs(peds) do
+		if npc ~= me and vise.native.handle_valid(npc) and not is_bhm_response_officer(npc) then
+			local is_player = nat(N.IS_PED_A_PLAYER, npc) == true
+			if not is_player then
+				local px, py, pz = nat(N.GET_ENTITY_COORDS, npc, true)
+				if type(px) == "number" and dist(px, py, pz, v.door.x, v.door.y, v.door.z) <= 35.0
+					and in_bank_interior(vi, v, px, py, pz) then
+					table.insert(SLOW.panic_queue, { ped = npc, x = v.door.x, y = v.door.y, z = v.door.z, bank = vi })
+					queued += 1
+				end
+			end
+		end
+	end
+	SLOW.panic_total = SLOW.panic_total + queued
+	log_(string.format("bank panic: queued %d interior NPC(s) at bank %d from %d live peds", queued, vi, #peds))
+end
+
+vise.on_tick(function(_dt: number)
+	local queue = SLOW.panic_queue
+	local processed = 0
+	while #queue > 0 and processed < 8 do
+		local item = table.remove(queue, 1)
+		processed += 1
+		if vise.native.handle_valid(item.ped) and nat(N.ENTITY_EXISTS, item.ped) == true then
+			local ok, err = pcall(vise.native.call, N.TASK_FLEE_COORD[1], N.TASK_FLEE_COORD[2],
+				item.ped, item.x, item.y, item.z, 100, -1)
+			if not ok then
+				log_("bank panic: flee task failed for bank " .. tostring(item.bank) .. ": " .. tostring(err))
+			end
+		end
+	end
+	if processed > 0 and #queue == 0 then
+		log_(string.format("bank panic: issued flee tasks; %d NPC(s) processed", SLOW.panic_total))
+	end
+end)
+
 -- XYZ of a boundary's centre: its location plus the offset set in the menu (v.off)
 function SLOW.center(v, key: string): (number, number, number)
 	local base = (key == "pc" and v.pc) or v.door
@@ -4582,6 +4653,7 @@ vise.on_tick(function(dt: number)
 		if CFG.heist_seconds > 0 and (SLOW.fixed("multi_timer") or next(T.timers) == nil) and bv
 			and S.alarm_off[bvi] and not T.seen[bvi] and not T.rung[bvi] and not T.timers[bvi] and SLOW.in_bank(bv, x, y, z) then
 			T.timers[bvi], T.focus, T.seen[bvi] = CFG.heist_seconds, bvi, true
+			SLOW.panic_started[bvi] = nil
 		end
 
 		local function ring(i: number, quiet: boolean?, from_zone: boolean?)
@@ -4663,6 +4735,7 @@ vise.on_tick(function(dt: number)
 							local site = nat(N.NEAREST_SITE, zv.door.x, zv.door.y, zv.door.z, 60.0, false, false)
 							if type(site) == "number" and site ~= 0 then
 								nat(SLOW.N_TRIGGER_ALARM, site)
+								SLOW.panic_bank_npcs(Z.i, zv)
 								-- Alarm activation alone must NOT request wanted-level police response.
 								-- The existing red-zone entry check below is the sole trigger.
 								log_("[bhm] native bank alarm activated; wanted response deferred until red-zone entry")
@@ -4697,6 +4770,7 @@ vise.on_tick(function(dt: number)
 				if type(site) == "number" and site ~= 0 then
 					T.fires[i] = nil
 					nat(SLOW.N_TRIGGER_ALARM, site)
+					SLOW.panic_bank_npcs(i, v)
 						-- Native alarm is independent of wanted response. The existing
 						-- red-zone entry check is the only place that raises wanted level.
 						log_(string.format("bank alarm: triggered site 0x%08X; wanted response deferred until red-zone entry", site))
