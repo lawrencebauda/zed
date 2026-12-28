@@ -4745,7 +4745,9 @@ vise.on_tick(function(dt: number)
 		end
 
 		local inside = bv ~= nil and SLOW.in_bank(bv, x, y, z)
-		if inside and w > 0 and not T.rung[bvi] and (S.alarm_off[bvi] or T.timers[bvi]) then
+		-- A wanted star from drilling/crimes must not bypass an active vault countdown.
+		-- If no countdown is running (e.g. timer disabled), wanted can still trip the alarm.
+		if inside and w > 0 and not T.rung[bvi] and S.alarm_off[bvi] and not T.timers[bvi] then
 			ring(bvi)
 		end
 		for i, left in pairs(T.timers) do
