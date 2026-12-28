@@ -48,12 +48,14 @@ local CFG = {
 	zone_helicopter_model = "0x964E35F77D2E6F77", -- buzzard (MM3-64 model key; VISE Menu vehicle model name: buzzard)
 	zone_helicopter_range_multiplier = 1.0, -- HELICOPTER FLIGHT RANGE: scales horizontal spawn distance and patrol-orbit radius (1.0 = default, 2.0 = 2x, 0.5 = half)
 	zone_helicopter_spawn_radius = 90.0, -- base distance outside the red-zone centre; scaled by zone_helicopter_range_multiplier
-	zone_helicopter_altitude = 65.0, -- patrol waypoint height above the red-zone centre (metres)
-	zone_helicopter_spawn_altitude = 85.0, -- spawn the aircraft already airborne at this height above the red-zone centre
-	zone_helicopter_min_clearance = 120, -- native flight-task minimum clearance above terrain/obstacles (metres)
-	zone_helicopter_patrol_radius = 48.0, -- radius of the helicopter's repeating patrol orbit
-	zone_helicopter_speed = 38.0, -- helicopter mission cruise speed
-	zone_helicopter_patrol_refresh = 18.0, -- seconds between orbit waypoints
+	zone_helicopter_altitude = 36.0, -- BASE patrol height above the bank centre; runtime adapts this to red-zone size
+	zone_helicopter_spawn_altitude = 48.0, -- initial airborne spawn height above the bank centre
+	zone_helicopter_min_clearance = 55, -- native flight-task maximum height above terrain (kept low to prevent climbing too high)
+	zone_helicopter_patrol_radius = 48.0, -- preferred orbit radius; automatically constrained inside the red-zone circle
+	zone_helicopter_speed = 20.0, -- moderate patrol cruise speed for controlled, smooth turns
+	zone_helicopter_patrol_refresh = 1.0, -- seconds between arrival/stall checks (not blind waypoint resets)
+	zone_helicopter_waypoint_arrival = 16.0, -- advance to the next orbit point when within this distance (metres)
+	zone_helicopter_waypoint_timeout = 42.0, -- recover by advancing if a waypoint cannot be reached
 	zone_cruiser_spawn_dist = 45.0, -- distance outside the red zone to spawn responding cruisers
 	zone_cruiser_speed = 35.0, -- urgent response speed in m/s; capped to reduce pedestrian impact risk
 	zone_cruiser_driving_style = 786487, -- shortcut-first urgent response: stop for vehicles (1) and peds (2), swerve around vehicles (4), steer around peds (16) and objects (32), use shortcut links (262144), change lanes around obstructions (524288); no oncoming-lane or straight-line override
@@ -3385,30 +3387,32 @@ local function zone_helicopter_delete(H: any): ()
 end
 
 local function zone_helicopter_task(Z: any, H: any): boolean
-	local count = 8
+	-- Dense sequential orbit points keep the pilot following the red-zone circle.
+	local count = 16
 	H.patrol_index = ((H.patrol_index or 0) % count) + 1
 	local angle = (H.patrol_index - 1) * (2.0 * math.pi / count) + (Z.destination_rotation or 0.0)
 	local range_multiplier = math.max(0.1, tonumber(CFG.zone_helicopter_range_multiplier) or 1.0)
-	local radius = math.max(25.0, (CFG.zone_helicopter_patrol_radius or 48.0) * range_multiplier)
-	local altitude = math.max(45.0, CFG.zone_helicopter_altitude or 65.0)
+	local zone_radius = math.max(20.0, (Z.r or 50.0) * 0.88)
+	local preferred_radius = (CFG.zone_helicopter_patrol_radius or 48.0) * range_multiplier
+	local radius = math.clamp(preferred_radius, 18.0, zone_radius)
+	-- Adapt height slightly to the zone size, while keeping the patrol low.
+	local altitude = math.clamp((CFG.zone_helicopter_altitude or 36.0) + ((Z.r or 50.0) - 50.0) * 0.08, 30.0, 44.0)
 	local tx = Z.x + math.cos(angle) * radius
 	local ty = Z.y + math.sin(angle) * radius
 	local tz = Z.z + altitude
-	-- Mission type 4 flies to a coordinate. Eight perimeter points keep the
-	-- helicopter circling the red zone. Keep behaviorFlags at 0: this leaves the
-	-- game's normal flight-path obstacle avoidance enabled (do NOT set bit 64,
-	-- which is documented to make the pilot ignore obstacles).
 	local null_handle = string.rep(string.char(0), 16)
 	local ok, err = pcall(vise.native.call,
 		SLOW.N_TASK_HELI_MISSION[1], SLOW.N_TASK_HELI_MISSION[2],
 		H.pilot, H.vehicle, null_handle, null_handle, tx, ty, tz, 4,
-		CFG.zone_helicopter_speed or 38.0, 30.0, -1.0,
-		math.max(60, CFG.zone_helicopter_min_clearance or 120), 35.0, 0,
+		CFG.zone_helicopter_speed or 20.0, 12.0, -1.0,
+		math.max(45, CFG.zone_helicopter_min_clearance or 55), 25.0, 0,
 		0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 	if not ok then
 		log_("[bhm] Buzzard patrol task failed for bank " .. tostring(Z.i) .. ": " .. tostring(err))
 		return false
 	end
+	H.target_x, H.target_y, H.target_z = tx, ty, tz
+	H.waypoint_started = 0.0
 	H.patrol_timer = 0.0
 	return true
 end
@@ -3425,7 +3429,7 @@ local function zone_spawn_helicopter(Z: any, step: number): ()
 		local radius = (Z.r or 25.0) + ((CFG.zone_helicopter_spawn_radius or 90.0) * range_multiplier)
 		local sx = Z.x + math.cos(angle) * radius
 		local sy = Z.y + math.sin(angle) * radius
-		local sz = Z.z + math.max(60.0, CFG.zone_helicopter_spawn_altitude or 85.0)
+		local sz = Z.z + math.clamp(CFG.zone_helicopter_spawn_altitude or 48.0, 35.0, 60.0)
 		local req_ok, req = pcall(vise.native.call, SLOW.N_CREATE_VEHICLE_TRACKED[1], SLOW.N_CREATE_VEHICLE_TRACKED[2],
 			CFG.zone_helicopter_model or "0x964E35F77D2E6F77", sx, sy, sz, angle + math.pi)
 		if not req_ok or type(req) ~= "number" or req == 0 then
@@ -3434,7 +3438,7 @@ local function zone_spawn_helicopter(Z: any, step: number): ()
 			return
 		end
 		Z.helicopter = { vehicle_req = req, sx = sx, sy = sy, sz = sz, heading = angle + math.pi,
-			patrol_index = 0, patrol_timer = 0.0 }
+			patrol_index = 0, patrol_timer = 0.0, waypoint_started = 0.0 }
 		log_("[bhm] Buzzard async vehicle spawn requested for bank " .. tostring(Z.i) .. " at " .. string.format("(%.1f, %.1f, %.1f)", sx, sy, sz))
 		return
 	end
@@ -3497,10 +3501,22 @@ local function zone_spawn_helicopter(Z: any, step: number): ()
 		return
 	end
 	H.patrol_timer = (H.patrol_timer or 0.0) + math.max(0.0, step or 0.0)
-	if H.patrol_timer >= (CFG.zone_helicopter_patrol_refresh or 18.0) then
-		if not zone_helicopter_task(Z, H) then
-			zone_helicopter_delete(H); Z.helicopter = nil
-			Z.helicopter_cooldown = CFG.zone_patrol_refresh or 5.0
+	H.waypoint_started = (H.waypoint_started or 0.0) + math.max(0.0, step or 0.0)
+	if H.patrol_timer >= (CFG.zone_helicopter_patrol_refresh or 1.0) then
+		H.patrol_timer = 0.0
+		local ok_pos, hx, hy, hz = pcall(vise.native.call, N.GET_ENTITY_COORDS[1], N.GET_ENTITY_COORDS[2], H.vehicle, true)
+		if ok_pos and type(hx) == "number" and type(hy) == "number" then
+			local dx = (H.target_x or hx) - hx
+			local dy = (H.target_y or hy) - hy
+			local dz = (H.target_z or hz or 0.0) - (hz or 0.0)
+			local distance = math.sqrt(dx * dx + dy * dy + dz * dz)
+			if distance <= (CFG.zone_helicopter_waypoint_arrival or 16.0)
+				or H.waypoint_started >= (CFG.zone_helicopter_waypoint_timeout or 42.0) then
+				if not zone_helicopter_task(Z, H) then
+					zone_helicopter_delete(H); Z.helicopter = nil
+					Z.helicopter_cooldown = CFG.zone_patrol_refresh or 5.0
+				end
+			end
 		end
 	end
 end
