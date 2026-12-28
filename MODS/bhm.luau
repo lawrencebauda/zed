@@ -62,6 +62,8 @@ local CFG = {
 	zone_helicopter_pursuit_radius = 32.0, -- preferred distance from the wanted player
 	zone_helicopter_pursuit_max_height = 85, -- maximum pursuit flight height
 	zone_helicopter_pursuit_min_height = 35, -- minimum pursuit clearance
+	zone_helicopter_sight_range = 450.0, -- maximum distance at which the pilot can visually identify the wanted player
+	zone_helicopter_suspicion_seconds = 1.5, -- continuous clear sight required before the pilot reports the player to native police AI
 	zone_cruiser_spawn_dist = 45.0, -- distance outside the red zone to spawn responding cruisers
 	zone_cruiser_speed = 35.0, -- urgent response speed in m/s; capped to reduce pedestrian impact risk
 	zone_cruiser_driving_style = 786487, -- shortcut-first urgent response: stop for vehicles (1) and peds (2), swerve around vehicles (4), steer around peds (16) and objects (32), use shortcut links (262144), change lanes around obstructions (524288); no oncoming-lane or straight-line override
@@ -346,6 +348,9 @@ local N = {
 	ACT_PHYSICS = { "0x0F1DF8CF8EFCEE52", "h->" },
 	APPLY_FORCE = { "0xCCC0F63B0EA170A2", "h,i32,v3,v3,i32,b,b,b,b,b->" },
 	GET_WANTED = { "0xF6740262543ACD06", "h->i32" },
+	PLAYER_ID = { "PLAYER::PLAYER_ID", "->i32" },
+	REPORT_POLICE_SPOTTED_PLAYER = { "0x05963394343308C0", "h,i32->" },
+	HAS_CLEAR_LOS = { "0xD2DC5E5303200848", "h,h,b,b->b" },
 	CLEAR_WANTED = { "0x6D738559B1B46693", "h->" },
 	WITNESSES = { "0xD7790B74961E7E88", "h->b" },
 	DAMAGED_BY_PED = { "0xD2AD278166CB163B", "h->b" },
@@ -3437,7 +3442,8 @@ end
 -- Native helicopter mission modes: circle the bank coordinates while not wanted;
 -- follow the live player entity when wanted stars are active.
 local function zone_helicopter_task(Z: any, H: any, player_ped: any, wanted: number): boolean
-	local pursuing = wanted > 0 and player_ped ~= nil and zone_entity_exists(player_ped)
+	-- A wanted level alone does not reveal the suspect to the helicopter; the pilot must first witness them.
+	local pursuing = wanted > 0 and H.spotted == true and player_ped ~= nil and zone_entity_exists(player_ped)
 	local mode = pursuing and "pursuit" or "orbit"
 	if H.flight_mode == mode and (not pursuing or H.target_ped == player_ped) then return true end
 	local null_handle = string.rep(string.char(0), 16)
@@ -3496,7 +3502,7 @@ local function zone_spawn_helicopter(Z: any, player_ped: any, step: number): ()
 			return
 		end
 		Z.helicopter = { vehicle_req = req, sx = sx, sy = sy, sz = sz, heading = angle + math.pi,
-			patrol_timer = 0.0, flight_mode = nil, target_ped = nil }
+				patrol_timer = 0.0, flight_mode = nil, target_ped = nil, suspicion = 0.0, spotted = false, report_cooldown = 0.0 }
 		log_("[bhm] Buzzard async vehicle spawn requested for bank " .. tostring(Z.i) .. " at " .. string.format("(%.1f, %.1f, %.1f)", sx, sy, sz))
 		return
 	end
@@ -3562,8 +3568,43 @@ local function zone_spawn_helicopter(Z: any, player_ped: any, step: number): ()
 	end
 	local wanted = 0
 	if player_ped and zone_entity_exists(player_ped) then wanted = tonumber(nat(N.GET_WANTED, player_ped)) or 0 end
-	-- Native orbit/follow missions run continuously; switch only when wanted state changes.
-	if H.flight_mode ~= (wanted > 0 and "pursuit" or "orbit") or (wanted > 0 and H.target_ped ~= player_ped) then
+	-- The pilot acts as a real witness: maintain a suspicion meter only while the wanted player is in clear line of sight.
+	H.suspicion = tonumber(H.suspicion) or 0.0
+	H.report_cooldown = math.max(0.0, (H.report_cooldown or 0.0) - math.max(0.0, step or 0.0))
+	if wanted <= 0 then
+		H.suspicion, H.spotted = 0.0, false
+	elseif not H.spotted and player_ped and zone_entity_exists(player_ped) then
+		local hx, hy, hz = nat(N.GET_ENTITY_COORDS, H.vehicle, true)
+		local px, py, pz = nat(N.GET_ENTITY_COORDS, player_ped, true)
+		local sight_range = math.max(50.0, tonumber(CFG.zone_helicopter_sight_range) or 450.0)
+		local in_range = type(hx) == "number" and type(px) == "number"
+			and dist(hx, hy, hz, px, py, pz) <= sight_range
+		local clear_sight = false
+		if in_range then
+			local ok_los, visible = pcall(vise.native.call, N.HAS_CLEAR_LOS[1], N.HAS_CLEAR_LOS[2], H.pilot, player_ped, true, false)
+			clear_sight = ok_los and visible == true
+		end
+		if clear_sight then
+			H.suspicion = math.min(tonumber(CFG.zone_helicopter_suspicion_seconds) or 1.5, H.suspicion + math.max(0.0, step or 0.0))
+		else
+			H.suspicion = math.max(0.0, H.suspicion - math.max(0.0, step or 0.0) * 2.0)
+		end
+		local threshold = math.max(0.25, tonumber(CFG.zone_helicopter_suspicion_seconds) or 1.5)
+		if H.suspicion >= threshold and H.report_cooldown <= 0.0 then
+			local player_index = tonumber(nat(N.PLAYER_ID)) or 0
+			local ok_report, report_err = pcall(vise.native.call, N.REPORT_POLICE_SPOTTED_PLAYER[1], N.REPORT_POLICE_SPOTTED_PLAYER[2], H.pilot, player_index)
+			if ok_report then
+				H.spotted, H.suspicion, H.report_cooldown = true, threshold, 5.0
+				log_(string.format("[bhm] helicopter pilot visually identified wanted player; native police-spotted report sent bank=%d", Z.i))
+			else
+				H.report_cooldown = 2.0
+				log_("[bhm] helicopter witness report failed: " .. tostring(report_err))
+			end
+		end
+	end
+	local desired_mode = (wanted > 0 and H.spotted) and "pursuit" or "orbit"
+	-- Keep orbiting until the pilot has actually witnessed and reported the wanted player.
+	if H.flight_mode ~= desired_mode or (desired_mode == "pursuit" and H.target_ped ~= player_ped) then
 		if not zone_helicopter_task(Z, H, player_ped, wanted) then
 			zone_helicopter_delete(H); Z.helicopter = nil
 			Z.helicopter_cooldown = CFG.zone_patrol_refresh or 5.0
