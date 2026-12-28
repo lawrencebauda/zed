@@ -4736,9 +4736,8 @@ vise.on_tick(function(dt: number)
 		end
 
 		local function ring(i: number, quiet: boolean?, from_zone: boolean?)
-			-- Evacuate civilians only when the actual bank alarm trips.
-			-- Runs for both inside-bank and outside-bank timer expiration.
-			SLOW.evac_start(i)
+			-- Do not start evacuation here: wait until the native bank/site alarm
+			-- has actually been triggered in the delayed T.fires handler below.
 			log_("bank alarm: vault " .. i)
 			if not quiet then -- quiet: no bank_zone.wav
 				local rv = VAULTS[i]
@@ -4852,9 +4851,10 @@ vise.on_tick(function(dt: number)
 							local site = nat(N.NEAREST_SITE, zv.door.x, zv.door.y, zv.door.z, 60.0, false, false)
 							if type(site) == "number" and site ~= 0 then
 								nat(SLOW.N_TRIGGER_ALARM, site)
-								-- Alarm activation alone must NOT request wanted-level police response.
-								-- The existing red-zone entry check below is the sole trigger.
-								log_("[bhm] native bank alarm activated; wanted response deferred until red-zone entry")
+								-- Native alarm activation starts civilian evacuation, but does not
+								-- itself grant wanted stars; red-zone entry handles that separately.
+								SLOW.evac_start(Z.i)
+								log_("[bhm] native bank alarm activated; evacuation started; wanted response deferred")
 								Z.site_alarm_triggered = true
 							end
 						end
@@ -4901,9 +4901,10 @@ vise.on_tick(function(dt: number)
 				if type(site) == "number" and site ~= 0 then
 					T.fires[i] = nil
 					nat(SLOW.N_TRIGGER_ALARM, site)
-						-- Native alarm is independent of wanted response. The existing
-						-- red-zone entry check is the only place that raises wanted level.
-						log_(string.format("bank alarm: triggered site 0x%08X; wanted response deferred until red-zone entry", site))
+						-- Native alarm activation is the evacuation gate. Wanted stars are
+						-- still handled separately: vault-box expiry or red-zone entry.
+						SLOW.evac_start(i)
+						log_(string.format("bank alarm: triggered site 0x%08X; civilian evacuation started", site))
 				else
 					T.fires[i] = 0.5 -- retry until bank interior streams in
 				end
