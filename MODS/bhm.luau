@@ -782,10 +782,28 @@ end
 local function world_prompt(slot: string, vi: number, spot: any, ahead: number, up: number, text: string, dt: number): boolean
 	local P = WP[slot]
 	P.want = true
-	-- Performance mode: suppress all floating 3D interaction labels/prompts.
-	-- Keep the underlying proximity checks and keyboard/controller interactions.
-	if P.id then wp_drop(slot) end
-	return false
+	-- These are functional interaction prompts, not diagnostic ESP. Keep them
+	-- enabled so players can see and use the security PC, drill, kit and shop.
+	if not PromptLib or not spot or not spot.z then return false end
+	if P.id and (P.vi ~= vi or not PromptLib.exists(P.id)) then wp_drop(slot) end
+	if not P.id then
+		P.failed -= dt
+		if P.failed > 0 then return false end
+		local h = spot.h or 0.0
+		local px, py = spot.x - math.sin(h) * ahead, spot.y + math.cos(h) * ahead
+		local ok, id = pcall(PromptLib.at, px, py, spot.z + up, text)
+		if ok and type(id) == "number" then
+			P.id, P.vi, P.text = id, vi, text
+		else
+			P.failed = 2.0
+			return false
+		end
+	elseif P.text ~= text then
+		pcall(PromptLib.set_text, P.id, text)
+		P.text = text
+	end
+	local ok, pressed = pcall(PromptLib.pressed, P.id)
+	return ok and pressed == true
 end
 local function drill_prompt(vi: number, door: any, text: string, dt: number): boolean
 	return world_prompt("drill", vi, door, 0.7, 0.35, text, dt)
