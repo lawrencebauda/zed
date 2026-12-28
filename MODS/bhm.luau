@@ -3404,7 +3404,7 @@ local function zone_helicopter_task(Z: any, H: any): boolean
 		math.max(60, CFG.zone_helicopter_min_clearance or 120), 35.0, 0,
 		0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 	if not ok then
-		log_("[bhm] Police Maverick patrol task failed for bank " .. tostring(Z.i) .. ": " .. tostring(err))
+		log_("[bhm] Buzzard patrol task failed for bank " .. tostring(Z.i) .. ": " .. tostring(err))
 		return false
 	end
 	H.patrol_timer = 0.0
@@ -3424,7 +3424,7 @@ local function zone_spawn_helicopter(Z: any, step: number): ()
 		local sy = Z.y + math.sin(angle) * radius
 		local sz = Z.z + math.max(60.0, CFG.zone_helicopter_spawn_altitude or 85.0)
 		local req_ok, req = pcall(vise.native.call, SLOW.N_CREATE_VEHICLE_TRACKED[1], SLOW.N_CREATE_VEHICLE_TRACKED[2],
-			CFG.zone_helicopter_model or "0x58FC7079F9A30ABA", sx, sy, sz, angle + math.pi)
+			CFG.zone_helicopter_model or "0x964E35F77D2E6F77", sx, sy, sz, angle + math.pi)
 		if not req_ok or type(req) ~= "number" or req == 0 then
 			Z.helicopter_cooldown = CFG.zone_patrol_refresh or 5.0
 			log_("[bhm] Buzzard async vehicle spawn request failed for bank " .. tostring(Z.i) .. ": " .. tostring(req))
@@ -3444,14 +3444,14 @@ local function zone_spawn_helicopter(Z: any, step: number): ()
 			return
 		elseif status ~= "ready" then return end
 		H.vehicle, H.vehicle_req = entity, nil
-		-- Tracked creation places the Police Maverick at H.sx/H.sy/H.sz (well above ground).
+		-- The asynchronous Buzzard creation completes at H.sx/H.sy/H.sz (well above ground).
 		-- Start the engine immediately and spin the rotors before the pilot is created/seated.
 		local engine_ok, engine_err = pcall(vise.native.call,
 			SLOW.N_SET_VEHICLE_ENGINE_ON[1], SLOW.N_SET_VEHICLE_ENGINE_ON[2], H.vehicle, true, true, false)
 		local rotor_ok, rotor_err = pcall(vise.native.call,
 			SLOW.N_SET_HELI_BLADES_FULL_SPEED[1], SLOW.N_SET_HELI_BLADES_FULL_SPEED[2], H.vehicle)
 		if not engine_ok or not rotor_ok then
-			log_("[bhm] Police Maverick startup native failed for bank " .. tostring(Z.i)
+			log_("[bhm] Buzzard startup native failed for bank " .. tostring(Z.i)
 				.. ": engine=" .. tostring(engine_err) .. " rotors=" .. tostring(rotor_err))
 		end
 		local pilot_model = "0xE666670D0D0827CF" -- s_m_x_vd_policehelicopter_00 (exact VISE Menu ped model key)
