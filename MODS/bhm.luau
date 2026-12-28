@@ -2638,9 +2638,9 @@ local function npc_in_bank_interior(vi: number, v, x: number, y: number, z: numb
 	return dist(x, y, z, v.door.x, v.door.y, v.door.z) <= 20.0
 end
 
--- Save loading can restore ambient NPCs with stale flee tasks from a previous
--- heist session. On a fresh script/player session, clear those stale tasks only
--- for civilians physically inside a bank; never touch guards or police.
+-- Save loading can preserve TASK_FLEE_COORD on ambient peds even when the
+-- robbery state is reset. Recover only peds that the game itself identifies as
+-- fleeing near a bank; never clear normal ambient tasks or authorized guards.
 function SLOW.recover_bank_npcs_after_load(): ()
 	if not WORLD_HELPERS or type(WORLD_HELPERS.get_all_peds) ~= "function" then return end
 	local ok, peds = pcall(WORLD_HELPERS.get_all_peds)
@@ -2650,23 +2650,32 @@ function SLOW.recover_bank_npcs_after_load(): ()
 	end
 	local me = player()
 	local cleared = 0
-	for vi, bank in ipairs(VAULTS) do
-		if SLOW.heist.native_alarm_fired[vi] ~= true and SLOW.panic_pending[vi] ~= true then
-			for _, npc in ipairs(peds) do
-				if npc ~= me and vise.native.handle_valid(npc)
-					and nat(N.IS_PED_A_PLAYER, npc) ~= true
-					and not is_bank_authorized_ped(npc) then
-					local px, py, pz = nat(N.GET_ENTITY_COORDS, npc, true)
-					if type(px) == "number" and dist(px, py, pz, bank.door.x, bank.door.y, bank.door.z) <= 35.0
-						and npc_in_bank_interior(vi, bank, px, py, pz) then
-							pcall(vise.native.call, N.CLEAR_TASKS[1], N.CLEAR_TASKS[2], npc, false, false)
-							cleared += 1
+	for _, npc in ipairs(peds) do
+		if npc ~= me and vise.native.handle_valid(npc)
+			and nat(N.IS_PED_A_PLAYER, npc) ~= true
+			and not is_bank_authorized_ped(npc) then
+			local px, py, pz = nat(N.GET_ENTITY_COORDS, npc, true)
+			if type(px) == "number" then
+				local near_bank = false
+				for _, bank in ipairs(VAULTS) do
+					if dist(px, py, pz, bank.door.x, bank.door.y, bank.door.z) <= 180.0 then
+						near_bank = true
+						break
+					end
+				end
+				if near_bank then
+					-- IS_PED_FLEEING is deliberately checked before CLEAR_TASKS so
+					-- nearby pedestrians retain their ordinary ambient behavior.
+					local flee_ok, fleeing = pcall(vise.native.call, "0xBB062B2B5722478E", "h->b", npc)
+					if flee_ok and fleeing == true then
+						local clear_ok = pcall(vise.native.call, N.CLEAR_TASKS[1], N.CLEAR_TASKS[2], npc, false, false)
+						if clear_ok then cleared += 1 end
 					end
 				end
 			end
 		end
 	end
-	log_("bank load recovery: cleared stale civilian tasks for " .. tostring(cleared) .. " bank-interior NPC(s); guards/police untouched")
+	log_("bank load recovery: stopped " .. tostring(cleared) .. " stale fleeing civilian(s) near banks; guards/police and normal ambient tasks untouched")
 end
 
 -- Give every civilian a slightly different perceived threat origin. TASK_FLEE_COORD
@@ -5246,7 +5255,11 @@ end
 -- fixes: on/off key, and rolling the kit back when an older save is loaded
 function SLOW.save_heat()
 	if not SLOW.heat_loaded or not SLOW.fixed("save_heat") then return end
-	local out = { clock = SLOW.game_time(), zones = {}, timers = {}, timer_sound_played = TIMER_SND.played, timer_sound_vi = TIMER_SND.vi }
+	local save_ped = player()
+	local save_x, save_y, save_z
+	if save_ped then save_x, save_y, save_z = nat(N.GET_ENTITY_COORDS, save_ped, true) end
+	local out = { clock = SLOW.game_time(), player_x = save_x, player_y = save_y, player_z = save_z,
+		zones = {}, timers = {}, timer_sound_played = TIMER_SND.played, timer_sound_vi = TIMER_SND.vi }
 	for i, Z in pairs(SLOW.heist.zones) do
 		table.insert(out.zones, { i = i, left = Z.left, triggered = Z.triggered })
 	end
@@ -5261,8 +5274,18 @@ function SLOW.load_heat()
 	local ok, h = pcall(vise.storage.get, "heat")
 	if not ok or type(h) ~= "table" then return end
 	local now = SLOW.game_time()
-	if not now or not h.clock or math.abs(now - h.clock) > 60 then
-		return -- different save after restart
+	local load_ped = player()
+	local load_x, load_y, load_z
+	if load_ped then load_x, load_y, load_z = nat(N.GET_ENTITY_COORDS, load_ped, true) end
+	-- A clock-only match can mistake a different save for the previous session
+	-- when both saves have similar game time. Require a near-identical player
+	-- position and a tight clock window before restoring an active robbery.
+	local same_position = type(load_x) == "number"
+		and type(h.player_x) == "number" and type(h.player_y) == "number" and type(h.player_z) == "number"
+		and dist(load_x, load_y, load_z, h.player_x, h.player_y, h.player_z) <= 35.0
+	if not now or not h.clock or math.abs(now - h.clock) > 5.0 or not same_position then
+		log_("bank heat: ignored saved robbery state; save/session identity did not match")
+		return
 	end
 	for _, e in h.timers or {} do
 		if VAULTS[e.i] then SLOW.heist.timers[e.i], SLOW.heist.seen[e.i] = e.left, true end
