@@ -3114,40 +3114,34 @@ if UI then
 					end
 					H.mark_alpha = cur_alpha
 					local a = H.mark_alpha
-					local rotor = a > 0.005 and Draw.picture("bhm_images/heli_spin.png")
-					if rotor then
-						local x, y = m.x * Draw.width(), m.y * Draw.height()
+					-- The native helicopter is the marker while it is actually visible.
+					-- Only show our off-screen cue, pinned to the exact screen centre.
+					if a > 0.005 and m.offscreen then
+						local x, y = Draw.width() * 0.5, Draw.height() * 0.5
 						local k = m.scale * Draw.height() / 1080
+						local radius = 13.0 * k
+						local angle = m.bearing or 0.0
+						local dx, dy = math.sin(angle), -math.cos(angle)
+						local px, py = -dy, dx
+						-- Restrained GTA-style HUD cue: fine circular reticle, centre X,
+						-- and a directional arrow whose tip rotates through the full 360°.
+					local ring = Draw.picture("bhm_images/heli_spin.png")
+					if ring then
 						local frame = math.floor(spin * 64) % 64
 						local u, v = ((frame % 8) * 128 + 2) / 1024, ((frame // 8) * 128 + 2) / 1024
 						uv[1], uv[2], uv[3], uv[4] = u, v, u + 124 / 1024, v + 124 / 1024
-						local size = 30 * k
-						-- The center of this rotor/X is the shared native-blip anchor.
-						Draw.image(rotor, x - size / 2, y - size / 2, size, size, { 255, 255, 255, a }, uv)
-						local cross = 5.0 * k
-						Draw.rect(x - cross / 2, y - 1.0 * k, cross, 2.0 * k, { 255, 255, 255, 0.95 * a })
-						Draw.rect(x - 1.0 * k, y - cross / 2, 2.0 * k, cross, { 255, 255, 255, 0.95 * a })
-						local dir = m.arrow_dir or (m.above and "up" or nil)
-						local arrow = dir and Draw.picture("bhm_images/arrow.png")
-						if arrow then
-							local w, h = 24 * k, 24 * k * 261 / 343
-							local ax, ay = x - w / 2, y - 27 * k - h / 2
-							local auv = arrow_uv
-							if dir == "down" then
-								ay = y + 27 * k - h / 2
-								auv = { arrow_uv[1], arrow_uv[4], arrow_uv[3], arrow_uv[2] }
-							elseif dir == "left" then
-								w, h = 24 * k * 261 / 343, 24 * k
-								ax, ay = x - 27 * k - w / 2, y - h / 2
-								auv = { arrow_uv[3], arrow_uv[2], arrow_uv[1], arrow_uv[4] }
-							elseif dir == "right" then
-								w, h = 24 * k * 261 / 343, 24 * k
-								ax, ay = x + 27 * k - w / 2, y - h / 2
-								auv = arrow_uv
-							end
-							Draw.image(arrow, ax + 1.5 * k, ay + 2.0 * k, w, h, { 0, 0, 0, 0.45 * a }, auv)
-							Draw.image(arrow, ax, ay, w, h, { 255, 255, 255, a }, auv)
-						end
+						local size = 28.0 * k
+						Draw.image(ring, x - size / 2, y - size / 2, size, size, { 255, 255, 255, 0.72 * a }, uv)
+					end
+					local cross = 4.0 * k
+					Draw.rect(x - cross / 2, y - 1.0 * k, cross, 2.0 * k, { 255, 255, 255, 0.95 * a })
+					Draw.rect(x - 1.0 * k, y - cross / 2, 2.0 * k, cross, { 255, 255, 255, 0.95 * a })
+					local tip_x, tip_y = x + dx * 34.0 * k, y + dy * 34.0 * k
+					local tail_x, tail_y = x - dx * 13.0 * k, y - dy * 13.0 * k
+					local wing = 9.0 * k
+					Draw.line(tail_x, tail_y, tip_x, tip_y, { 255, 255, 255, a }, 2.2 * k)
+					Draw.line(tip_x, tip_y, tip_x - dx * wing + px * wing * 0.62, tip_y - dy * wing + py * wing * 0.62, { 255, 255, 255, a }, 2.2 * k)
+					Draw.line(tip_x, tip_y, tip_x - dx * wing - px * wing * 0.62, tip_y - dy * wing - py * wing * 0.62, { 255, 255, 255, a }, 2.2 * k)
 					end
 				end
 			end
@@ -3729,12 +3723,12 @@ local function zone_spawn_helicopter(Z: any, player_ped: any, step: number): ()
 			local on_screen = ok and visible == true
 			local sx = on_screen and buffer.readf32(sx_buf, 0) or cx
 			local sy = on_screen and buffer.readf32(sy_buf, 0) or cy
-			local draw_x, draw_y = (H.mark and H.mark.x) or cx, (H.mark and H.mark.y) or cy
-			local arrow_dir = (H.mark and H.mark.arrow_dir) or "up"
+			local draw_x, draw_y = cx, cy
+			local bearing = 0.0
 			if on_screen then
-				-- On-screen: lock the overlay anchor directly to the projected native
-				-- blip center, rather than hiding it or retaining a stale edge position.
-				draw_x, draw_y = sx, sy
+				-- The aircraft itself is the visible native-style marker; suppress
+				-- every custom arrow/X element while it is on the player's screen.
+				draw_x, draw_y = cx, cy
 			else
 				-- Off-screen: compute the camera-relative bearing and pin the same
 				-- center anchor to the safe-box edge until the aircraft re-enters view.
@@ -3752,6 +3746,9 @@ local function zone_spawn_helicopter(Z: any, player_ped: any, step: number): ()
 					dy_s = -(ux * tx + uy * ty + uz * tz)
 				end
 				if math.abs(dx_s) > 0.0001 or math.abs(dy_s) > 0.0001 then
+					-- Arrow artwork is authored pointing up; this signed angle rotates
+					-- its direction continuously around the screen-centre anchor.
+					bearing = math.atan2(dx_s, -dy_s)
 					local scale_x = (math.abs(dx_s) > 0.0001) and (half_w / math.abs(dx_s)) or math.huge
 					local scale_y = (math.abs(dy_s) > 0.0001) and (half_h / math.abs(dy_s)) or math.huge
 					local edge_scale = math.min(scale_x, scale_y)
@@ -3767,14 +3764,14 @@ local function zone_spawn_helicopter(Z: any, player_ped: any, step: number): ()
 			H.mark = {
 				x = draw_x,
 				y = draw_y,
-				anchor_x = draw_x,
-				anchor_y = draw_y,
+				anchor_x = cx,
+				anchor_y = cy,
 				visible = on_screen,
+				offscreen = not on_screen,
 				in_range = in_range,
-				target_alpha = range_alpha,
+				target_alpha = (not on_screen) and range_alpha or 0.0,
 				scale = 1.0 - 0.4 * far,
-				above = hz - pz > 8.0,
-				arrow_dir = arrow_dir,
+				bearing = bearing,
 			}
 		end
 		local fade_start = math.max(50.0, tonumber(CFG.zone_helicopter_marker_fade_start) or 250.0)
