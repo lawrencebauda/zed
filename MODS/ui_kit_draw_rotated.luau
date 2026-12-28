@@ -53,7 +53,7 @@ export type Face = string | boolean
 -- returns, holding one texture named joaat(name).
 local GAME = {
     native = "GRAPHICS::_DRAW_SCRIPT_SPRITE_WITH_UV",
-    sig = "u64,u32,f32,f32,f32,f32,f32,f32,f32,f32,f32,i32,i32,i32,i32->",
+    sig = "u64,u32,f32,f32,f32,f32,f32,i32,i32,i32,i32,f32,f32,f32,f32->",
     order = 4, -- SET_SCRIPT_GFX_DRAW_ORDER: 3-5 above the HUD (4 is the game's default)
     max_per_frame = 360, -- the game's list holds 400 script sprites a frame, shared by all scripts
 }
@@ -935,12 +935,11 @@ local function piece(key: string, hash: number, x: number, y: number, w: number,
         local W = state.width
         local nw, nh = w / W, h / UI_H
         local nx, ny = x / W + nw / 2, y / UI_H + nh / 2
-        -- DRAW_SPRITE_ARX_WITH_UV takes UV coordinates before heading/color.
-        -- Keeping heading before UVs silently feeds the renderer the wrong values,
-        -- leaving custom image textures visually unrotated.
+        -- GTA VI's _DRAW_SCRIPT_SPRITE_WITH_UV layout differs from GTA V:
+        -- dimensions, heading, RGBA, then UV coordinates.
         local ok, err = pcall(ncall, GAME.native, GAME.sig, key, hash, nx, ny, nw, nh,
-            u1, v1, u2, v2, (heading or 0), math.floor(r + 0.5), math.floor(g + 0.5),
-            math.floor(b + 0.5), math.floor(a * 255 + 0.5))
+            (heading or 0), math.floor(r + 0.5), math.floor(g + 0.5),
+            math.floor(b + 0.5), math.floor(a * 255 + 0.5), u1, v1, u2, v2)
         if not ok then
             state.faults += 1
             if state.faults <= 3 then
@@ -969,9 +968,9 @@ local function piece(key: string, hash: number, x: number, y: number, w: number,
             local nw, nh = w / state.width, h / UI_H
             local nx, ny = x / state.width + nw / 2, y / UI_H + nh / 2
             table.insert(state.overlay, {
-                "sprite", key, hash, nx, ny, nw, nh, u1, v1, u2, v2, (heading or 0),
+                "sprite", key, hash, nx, ny, nw, nh, (heading or 0),
                 math.floor(r + 0.5), math.floor(g + 0.5), math.floor(b + 0.5),
-                math.floor(a * 255 + 0.5)
+                math.floor(a * 255 + 0.5), u1, v1, u2, v2
             })
         elseif kind == "icon" and Text ~= Kit and vise.ui.draw_game_atlas ~= nil then
             table.insert(state.overlay, { "atlas", px, py, pw, ph, r / 255, g / 255, b / 255, a, u1, v1, u2, v2 })
