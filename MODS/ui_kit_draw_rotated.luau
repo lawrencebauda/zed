@@ -936,7 +936,7 @@ local function piece(key: string, hash: number, x: number, y: number, w: number,
         local nw, nh = w / W, h / UI_H
         local nx, ny = x / W + nw / 2, y / UI_H + nh / 2
         local ok, err = pcall(ncall, GAME.native, GAME.sig, key, hash, nx, ny, nw, nh,
-            math.rad(heading or 0), math.floor(r + 0.5), math.floor(g + 0.5), math.floor(b + 0.5),
+            (heading or 0), math.floor(r + 0.5), math.floor(g + 0.5), math.floor(b + 0.5),
             math.floor(a * 255 + 0.5), u1, v1, u2, v2)
         if not ok then
             state.faults += 1
@@ -966,7 +966,7 @@ local function piece(key: string, hash: number, x: number, y: number, w: number,
             local nw, nh = w / state.width, h / UI_H
             local nx, ny = x / state.width + nw / 2, y / UI_H + nh / 2
             table.insert(state.overlay, {
-                "sprite", key, hash, nx, ny, nw, nh, math.rad(heading or 0),
+                "sprite", key, hash, nx, ny, nw, nh, (heading or 0),
                 math.floor(r + 0.5), math.floor(g + 0.5), math.floor(b + 0.5),
                 math.floor(a * 255 + 0.5), u1, v1, u2, v2
             })
