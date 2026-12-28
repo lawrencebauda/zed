@@ -2,7 +2,7 @@
 -- Copyright (c) 2026 the Bank Heist Mod authors. MIT License (see LICENSE). Needs VISE 0.6.0; the vault alarm hook is bhm-alarm-guard.asi.
 
 local RELEASE = true
-local MOD_VERSION = "1.0.7"
+local MOD_VERSION = "1.0.8"
 
 local CFG = {
 	dev_keys = false, -- Ctrl+Numpad set-up keys and Ctrl+arrow drill nudges (for mapping)
@@ -31,6 +31,10 @@ local CFG = {
 	zone_patrol_refresh = 6.0,     -- seconds between police patrol/response dispatches in an active red zone
 	zone_cruisers_max = 3,         -- max active cruiser responses per red zone
 	zone_cruiser_spawn_dist = 85.0, -- distance outside the red zone to spawn responding cruisers
+	zone_cruiser_speed = 38.0, -- urgent response speed in m/s
+	zone_arrival_radius = 18.0, -- arrival distance for officer dismount
+	zone_foot_patrol_refresh = 24.0, -- seconds between foot patrol task refreshes
+	zone_player_engage = true, -- engage wanted players inside this active red zone
 	-- notice shown when time runs out while you are outside the bank
 	cctv_notice = true,            -- false = no notice
 	cctv_notice_title = "Security",
@@ -2610,6 +2614,9 @@ SLOW.N_SET_SPECIAL_LIGHTS = { "0x1B9107B9A2DDFF65", "h,b->" }
 SLOW.N_MUTE_SIRENS = { "0xA8F21F3C1960BF50", "h,b->" }
 SLOW.N_SET_VEHICLE_LIGHTS = { "VEHICLE::SET_VEHICLE_LIGHTS", "h,i32->" }
 SLOW.N_TASK_VEH_DRIVE = { "TASK::TASK_VEHICLE_DRIVE_TO_COORD", "h,h,v3,f32,i32,u64,i32,f32,f32->" }
+SLOW.N_TASK_LEAVE_ANY_VEHICLE = { "TASK::TASK_LEAVE_ANY_VEHICLE", "h,i32,i32->" }
+SLOW.N_TASK_WANDER_IN_AREA = { "TASK::TASK_WANDER_IN_AREA", "h,v3,f32,f32,f32,b->" }
+SLOW.N_TASK_COMBAT_PED = { "TASK::TASK_COMBAT_PED", "h,h,i32,i32,i32,i32->" }
 SLOW.N_SET_PED_INTO_VEH = { "PED::SET_PED_INTO_VEHICLE", "h,h,i32->" }
 SLOW.N_SET_ENTITY_VISIBLE = { "ENTITY::SET_ENTITY_VISIBLE", "h,b->" }
 -- GTA VI native's final parameter is an integer (0), not a Lua boolean.
@@ -2618,8 +2625,7 @@ SLOW.N_ADD_BLIP_FOR_ENTITY = { "MAP::ADD_BLIP_FOR_ENTITY", "h->i32" }
 SLOW.N_SET_BLIP_COLOUR = { "MAP::SET_BLIP_COLOUR", "buf,i32->" }
 
 -- GTA VI uses a 64-bit MurmurHash model key, not the 32-bit preset/joaat.
-local CRUISER_MODELS = { "0x006FB8715D528CAE" } -- buffalo6 ('19 Buffalo); keep as hex string to preserve all 64 bits
-local CRUISER_POLICE_PRESETS = { 0x845C4327, 0x84F29776, 0x6FCFC207 }
+local CRUISER_MODELS = { "0x000000001FD2CC6C" } -- VISE Menu: buffalo; fixed model, no variant rotation
 local COP_PED_MODELS = {
 	"0x905A787467808668", -- s_m_x_vc_policedispatch_00
 	"0xD7514B926F90F07D", -- s_f_x_vc_policedispatch_00
@@ -2690,18 +2696,19 @@ local function zone_spawn_fail(Z: any, why: string): ()
 	log_("[bhm] tracked bank dispatch failed for bank " .. tostring(Z.i) .. ": " .. why)
 end
 
-local function zone_find_bank_road_node(Z: any): (number?, number?, number?, number?)
-	-- The bank's interior/door point can be off the vehicle graph. Probe a ring
-	-- around it and use the closest valid road node, never the player position.
-	local probes = { 0.0, 12.0, 24.0, 36.0, 48.0 }
+local function zone_find_bank_road_node(Z: any, slot: number): (number?, number?, number?, number?)
+	-- Give each cruiser a distinct road-node sector around the bank perimeter.
+	local slots = math.max(1, CFG.zone_cruisers_max or 3)
+	local desired = ((slot - 1) * (2.0 * math.pi / slots)) + (Z.destination_rotation or 0.0)
+	local target_radius = math.max(16.0, (Z.r or 25.0) * 0.72)
+	local radii = { target_radius, target_radius + 12.0, target_radius + 24.0, 12.0, 24.0, 36.0, 48.0 }
 	local best_x, best_y, best_z, best_h = nil, nil, nil, nil
-	local best_d = math.huge
-	for _, radius in ipairs(probes) do
-		local count = radius == 0.0 and 1 or 16
-		for n = 1, count do
-			local a = (n - 1) * (2.0 * math.pi / count)
-			local qx = Z.x + math.cos(a) * radius
-			local qy = Z.y + math.sin(a) * radius
+	local best_score = math.huge
+	Z.dispatch_destinations = Z.dispatch_destinations or {}
+	for _, radius in ipairs(radii) do
+		for n = 1, 24 do
+			local a = (n - 1) * (2.0 * math.pi / 24.0)
+			local qx, qy = Z.x + math.cos(a) * radius, Z.y + math.sin(a) * radius
 			local pos, heading = buffer.create(16), buffer.create(4)
 			local ok, found = pcall(vise.native.call,
 				SLOW.N_GET_CLOSEST_VEHICLE_NODE[1], SLOW.N_GET_CLOSEST_VEHICLE_NODE[2],
@@ -2709,23 +2716,31 @@ local function zone_find_bank_road_node(Z: any): (number?, number?, number?, num
 			if ok and found == true then
 				local x, y, z = buffer.readf32(pos, 0), buffer.readf32(pos, 4), buffer.readf32(pos, 8)
 				local dx, dy = x - Z.x, y - Z.y
-				local d = dx * dx + dy * dy
-				-- Reject nodes too far from the bank; the 48 m probes are only
-				-- to locate a road on the other side of a large building.
-				if d < best_d and d <= 90.0 * 90.0 then
+				local d = math.sqrt(dx * dx + dy * dy)
+				local angle = math.atan2(dy, dx)
+				local delta = math.abs((angle - desired + math.pi) % (2.0 * math.pi) - math.pi)
+				local score = delta * 35.0 + math.abs(d - target_radius)
+				for other_slot, other in pairs(Z.dispatch_destinations) do
+					if other_slot ~= slot and other then
+						local ox, oy = x - other.x, y - other.y
+						local separation = math.sqrt(ox * ox + oy * oy)
+						if separation < 18.0 then score += (18.0 - separation) * 12.0 end
+					end
+				end
+				if d <= 90.0 and score < best_score then
 					best_x, best_y, best_z = x, y, z
-					best_h, best_d = buffer.readf32(heading, 0), d
+					best_h, best_score = buffer.readf32(heading, 0), score
 				end
 			end
 		end
-		if best_x ~= nil then break end
 	end
 	return best_x, best_y, best_z, best_h
 end
 
 local function zone_start_bank_route(Z: any, P: any): boolean
 	if (P.route_retry_cooldown or 0.0) > 0.0 then return false end
-	local target_x, target_y, target_z, target_h = zone_find_bank_road_node(Z)
+	local slot = #Z.cruisers + 1
+	local target_x, target_y, target_z, target_h = zone_find_bank_road_node(Z, slot)
 	if target_x == nil then
 		P.route_started = false
 		P.route_retry = (P.route_retry or 0) + 1
@@ -2735,10 +2750,13 @@ local function zone_start_bank_route(Z: any, P: any): boolean
 		end
 		return false
 	end
-	log_(string.format("[bhm] dispatch road node bank=%d node=(%.1f,%.1f,%.1f) heading=%.1f",
-		Z.i, target_x, target_y, target_z, target_h or 0.0))
+	P.target_x, P.target_y, P.target_z, P.target_h = target_x, target_y, target_z, target_h
+	Z.dispatch_destinations = Z.dispatch_destinations or {}
+	Z.dispatch_destinations[slot] = { x = target_x, y = target_y, z = target_z }
+	log_(string.format("[bhm] dispatch road node bank=%d slot=%d node=(%.1f,%.1f,%.1f) heading=%.1f",
+		Z.i, slot, target_x, target_y, target_z, target_h or 0.0))
 	local ok_task, task_err = pcall(vise.native.call, SLOW.N_TASK_VEH_DRIVE[1], SLOW.N_TASK_VEH_DRIVE[2],
-		P.driver, P.vehicle, target_x, target_y, target_z, 22.0, 1, P.vehicle_model, 786603, 8.0, -1.0)
+		P.driver, P.vehicle, target_x, target_y, target_z, CFG.zone_cruiser_speed or 38.0, 1, P.vehicle_model, 0, 5.0, -1.0)
 	if not ok_task then
 		log_("[bhm] bank road-node drive task failed: " .. tostring(task_err))
 		P.route_started = false
@@ -2750,10 +2768,57 @@ local function zone_start_bank_route(Z: any, P: any): boolean
 	return true
 end
 
-local function zone_spawn_cruiser(Z: any, _player_ped: unknown, step: number): ()
+local function zone_update_officers(Z: any, player_ped: any, step: number): ()
+	Z.officers = Z.officers or {}
+	local px, py, pz = nil, nil, nil
+	local wanted = 0
+	if player_ped and zone_entity_exists(player_ped) then
+		px, py, pz = nat(N.GET_ENTITY_COORDS, player_ped, true)
+		wanted = tonumber(nat(N.GET_WANTED, player_ped)) or 0
+	end
+	local player_in_zone = px ~= nil and math.sqrt((px - Z.x) ^ 2 + (py - Z.y) ^ 2) <= (Z.r or 0)
+	for idx = #Z.officers, 1, -1 do
+		local O = Z.officers[idx]
+		if not zone_entity_exists(O.ped) then
+			table.remove(Z.officers, idx)
+		else
+			O.timer = (O.timer or 0.0) + math.max(0.0, step or 0.0)
+			O.patrol_timer = (O.patrol_timer or 0.0) + math.max(0.0, step or 0.0)
+			if O.phase == "driving" and O.target_x then
+				local vx, vy, vz = nat(N.GET_ENTITY_COORDS, O.vehicle, true)
+				if type(vx) == "number" and dist(vx, vy, vz, O.target_x, O.target_y, O.target_z) <= (CFG.zone_arrival_radius or 18.0) then
+					local ok_leave = pcall(vise.native.call, SLOW.N_TASK_LEAVE_ANY_VEHICLE[1], SLOW.N_TASK_LEAVE_ANY_VEHICLE[2], O.ped, 0, 0)
+					if ok_leave then O.phase, O.timer = "exiting", 0.0 end
+				end
+			elseif O.phase == "exiting" then
+				if nat(SLOW.N_IN_VEHICLE, O.ped, false) ~= true then
+					O.phase, O.timer, O.patrol_timer = "patrol", 0.0, (CFG.zone_foot_patrol_refresh or 24.0)
+				elseif O.timer >= 6.0 then
+					pcall(vise.native.call, SLOW.N_TASK_LEAVE_ANY_VEHICLE[1], SLOW.N_TASK_LEAVE_ANY_VEHICLE[2], O.ped, 0, 0)
+					O.timer = 0.0
+				end
+			end
+			if O.phase == "patrol" or O.phase == "combat" then
+				if CFG.zone_player_engage and player_in_zone and wanted > 0 then
+					if O.phase ~= "combat" or O.patrol_timer >= 3.0 then
+						local ok_combat = pcall(vise.native.call, SLOW.N_TASK_COMBAT_PED[1], SLOW.N_TASK_COMBAT_PED[2], O.ped, player_ped, 0, 0, 0, 0)
+						if ok_combat then O.phase, O.patrol_timer = "combat", 0.0 end
+					end
+				elseif O.phase ~= "patrol" or O.patrol_timer >= (CFG.zone_foot_patrol_refresh or 24.0) then
+					local radius = math.max(20.0, (Z.r or 25.0) + 8.0)
+					local ok_patrol = pcall(vise.native.call, SLOW.N_TASK_WANDER_IN_AREA[1], SLOW.N_TASK_WANDER_IN_AREA[2], O.ped, Z.x, Z.y, Z.z, radius, 2.0, 10.0, false)
+					if ok_patrol then O.phase, O.patrol_timer = "patrol", 0.0 end
+				end
+			end
+		end
+	end
+end
+
+local function zone_spawn_cruiser(Z: any, player_ped: unknown, step: number): ()
 	if not CFG.zone_patrol_enabled then return end
 	Z.cruisers = Z.cruisers or {}
 	Z.cops = Z.cops or {}
+	zone_update_officers(Z, player_ped, step)
 	Z.spawn_cooldown = math.max(0, (Z.spawn_cooldown or 0) - math.max(0, step or 0))
 	for idx = #Z.cruisers, 1, -1 do
 		if not zone_entity_exists(Z.cruisers[idx]) then table.remove(Z.cruisers, idx) end
@@ -2771,15 +2836,8 @@ local function zone_spawn_cruiser(Z: any, _player_ped: unknown, step: number): (
 			if status == "failed" then zone_spawn_fail(Z, "vehicle request rejected (model=0x006FB8715D528CAE; request result state=3)") return end
 			if status == "ready" then
 				P.vehicle, P.vehicle_req = entity, nil
-				-- Turn the plain Buffalo into its verified police variant before dispatch.
-				local preset = CRUISER_POLICE_PRESETS[((#Z.cruisers) % #CRUISER_POLICE_PRESETS) + 1]
-				local ok_preset, preset_err = pcall(vise.native.call,
-					SLOW.N_APPLY_VEHICLE_PRESET[1], SLOW.N_APPLY_VEHICLE_PRESET[2], P.vehicle, preset)
-				if not ok_preset then
-					log_("[bhm] police vehicle preset failed: " .. tostring(preset_err))
-				else
-					log_(string.format("[bhm] police preset 0x%08X applied to cruiser", preset))
-				end
+				-- Fixed VISE Menu Buffalo model: do not cycle police presets/variants.
+				log_("[bhm] spawned fixed VISE Buffalo model 0x1FD2CC6C")
 				-- GTA VI's emergency siren state drives the flashing emergency lights.
 				pcall(vise.native.call, SLOW.N_MUTE_SIRENS[1], SLOW.N_MUTE_SIRENS[2], P.vehicle, false)
 				pcall(vise.native.call, SLOW.N_SET_SPECIAL_LIGHTS[1], SLOW.N_SET_SPECIAL_LIGHTS[2], P.vehicle, true)
@@ -2811,6 +2869,11 @@ local function zone_spawn_cruiser(Z: any, _player_ped: unknown, step: number): (
 				zone_start_bank_route(Z, P)
 				table.insert(Z.cruisers, P.vehicle)
 				table.insert(Z.cops, P.driver)
+				Z.officers = Z.officers or {}
+				if not P.officer_recorded then
+					table.insert(Z.officers, { ped = P.driver, vehicle = P.vehicle, phase = "driving", timer = 0.0, patrol_timer = 0.0 })
+					P.officer_recorded = true
+				end
 				if SLOW.debug == true then
 					debug_cop_esp_add(P.vehicle, 3)
 					debug_cop_esp_add(P.driver, 1)
@@ -2843,7 +2906,7 @@ local function zone_spawn_cruiser(Z: any, _player_ped: unknown, step: number): (
 		return
 	end
 
-	local vehicle_model = CRUISER_MODELS[((#Z.cruisers) % #CRUISER_MODELS) + 1]
+	local vehicle_model = CRUISER_MODELS[1]
 	local cop_model = COP_PED_MODELS[((#Z.cruisers) % #COP_PED_MODELS) + 1]
 	-- Spawn points are bank-relative and remain outside the red-zone radius.
 	local angle = (Z.spawn_angle or 0.0) + 2.1
@@ -2945,7 +3008,7 @@ function SLOW.zone_make(i: number)
 	if not v or CFG.red_zone_seconds <= 0 then return end
 	SLOW.zone_clear(if SLOW.fixed("multi_zone") then i else nil)
 	local cx, cy, cz, r = SLOW.redzone_coords(i)
-	local Z = { i = i, x = cx, y = cy, z = cz, r = r, left = CFG.red_zone_seconds, armed = false, triggered = false, blips = {} :: { number } }
+	local Z = { i = i, x = cx, y = cy, z = cz, r = r, left = CFG.red_zone_seconds, armed = false, triggered = false, blips = {} :: { number }, dispatch_destinations = {}, officers = {} }
 	local function red(what: string, ok: boolean, id: any)
 		if not ok or type(id) ~= "number" or id == 0 then
 			log_("red zone: " .. what .. " was not made: " .. tostring(id))
@@ -4664,6 +4727,11 @@ function SLOW.load_heat()
 	end
 end
 function SLOW.clear_heat()
+	-- Stop active BHM audio handles when an older save is restored.
+	pcall(snd_timer_stop)
+	pcall(snd_alarm_stop)
+	pcall(snd_hack_stop)
+	pcall(snd_stop)
 	local T = SLOW.heist
 	for _, t in { T.timers, T.fires, T.seen, T.rung, S.robbed, S.alarm_off, S.footage_off, S.vault_progress } do table.clear(t) end
 	T.vi, T.focus = nil, nil
