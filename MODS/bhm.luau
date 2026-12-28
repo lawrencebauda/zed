@@ -4950,12 +4950,11 @@ vise.on_tick(function(dt: number)
 			else
 				T.timers[i] = nil
 				local outside = not SLOW.in_bank(v, x, y, z)
+				-- Arm the NPC response for either player position. It is released
+				-- only when the bank's native site alarm actually triggers.
+				SLOW.panic_pending[i] = true
 				if outside then
 					SLOW.zone_make(i)
-					-- Evacuation is pending only after the heist timer expires outside
-					-- the bank. It is released later, only after the player leaves
-					-- the actual red-zone radius.
-					if SLOW.heist.zones[i] then SLOW.panic_pending[i] = true end
 					SLOW.cctv_notice()
 				end
 				ring(i)
@@ -4995,14 +4994,6 @@ vise.on_tick(function(dt: number)
 				local within = math.sqrt((x - Z.x) ^ 2 + (y - Z.y) ^ 2) <= Z.r
 				if not within then
 					Z.armed = true -- someone already inside the circle at zero has to leave it first
-					if SLOW.panic_pending[Z.i] then
-						local bank = VAULTS[Z.i]
-						if bank then
-							SLOW.panic_pending[Z.i] = nil
-							SLOW.panic_bank_npcs(Z.i, bank)
-							log_(string.format("bank NPC response: timer expired and player exited red zone; evacuation/defensive hold started at bank %d", Z.i))
-						end
-					end
 				elseif Z.armed then
 					Z.armed = false
 					-- first entry or re-entry with wanted level below target raises wanted level
@@ -5019,21 +5010,24 @@ vise.on_tick(function(dt: number)
 		for i, wait in pairs(T.fires) do
 			local v = VAULTS[i]
 			local Z = T.zones[i]
-			-- Hold the native alarm while the player remains inside this bank's
-			-- red zone. GTA's native site alarm can start its own civilian flee
-			-- behavior, so it must not bypass BHM's red-zone exit gate.
-			local in_red_zone = Z ~= nil
-				and math.sqrt((x - Z.x) ^ 2 + (y - Z.y) ^ 2) <= (Z.r or 0)
-			if in_red_zone then
-				T.fires[i] = wait
-			elseif wait - step > 0 then
+			-- The native bank alarm is the release condition for civilian evacuation
+			-- and bank-security response. Player position must not delay it.
+			if wait - step > 0 then
 				T.fires[i] = wait - step
 			else
 				local site = v and nat(N.NEAREST_SITE, v.door.x, v.door.y, v.door.z, 60.0, false, false)
 				if type(site) == "number" and site ~= 0 then
 					T.fires[i] = nil
 					nat(SLOW.N_TRIGGER_ALARM, site)
-					log_(string.format("bank alarm: triggered site 0x%08X after player left red zone; wanted response remains gated by red-zone entry", site))
+					if SLOW.panic_pending[i] then
+						local bank = VAULTS[i]
+						if bank then
+							SLOW.panic_pending[i] = nil
+							SLOW.panic_bank_npcs(i, bank)
+							log_(string.format("bank NPC response: native site alarm triggered; evacuation/defensive hold started at bank %d", i))
+						end
+					end
+					log_(string.format("bank alarm: triggered native site 0x%08X; civilian response released", site))
 				else
 					T.fires[i] = 0.5 -- retry until bank interior streams in
 				end
