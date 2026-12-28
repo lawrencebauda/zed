@@ -44,10 +44,11 @@ local CFG = {
 	zone_patrol_refresh = 5.0,     -- seconds between police patrol/response dispatches in an active red zone
 	zone_cruisers_max = 3,         -- max active cruiser responses per red zone
 	zone_cruiser_spawn_dist = 45.0, -- distance outside the red zone to spawn responding cruisers
-	zone_cruiser_speed = 150.0, -- urgent response speed in m/s
+	zone_cruiser_speed = 200.0, -- maximum aggressive response cruise-speed target
 	zone_cruiser_driving_style = 1074528293, -- rushed: ignore red lights and drive around traffic; no law-abiding stop flags
 	-- POLICE CRUISER PARKING (EDIT THESE)
-	zone_parking_radius = 7.0, -- PARKING RADIUS: preferred distance in metres from bank centre to each cruiser's parking node
+	zone_parking_radius = 7.0, -- PARKING RADIUS: preferred road-node distance in metres from bank centre
+	zone_parking_offset = 4.0, -- move final parking target toward the red-zone centre to pull the cruiser off the road edge
 	zone_parking_separation = 15.0, -- minimum metres between cruiser parking nodes so units do not share an endpoint
 	zone_arrival_radius = 10.0, -- dismount only when cruiser is within this many metres of its assigned parking node
 	zone_foot_patrol_refresh = 24.0, -- seconds between foot patrol task refreshes
@@ -2877,6 +2878,7 @@ SLOW.N_SET_SPECIAL_LIGHTS = { "0x1B9107B9A2DDFF65", "h,b->" }
 SLOW.N_MUTE_SIRENS = { "0xA8F21F3C1960BF50", "h,b->" }
 SLOW.N_SET_VEHICLE_LIGHTS = { "VEHICLE::SET_VEHICLE_LIGHTS", "h,i32->" }
 SLOW.N_TASK_VEH_DRIVE = { "TASK::TASK_VEHICLE_DRIVE_TO_COORD", "h,h,v3,f32,i32,u64,i32,f32,f32->" }
+SLOW.N_TASK_VEH_PARK = { "TASK::TASK_VEHICLE_PARK", "h,h,v3,f32,i32,f32,b->" }
 SLOW.N_TASK_LEAVE_ANY_VEHICLE = { "TASK::TASK_LEAVE_ANY_VEHICLE", "h,i32,i32->" }
 SLOW.N_TASK_WANDER_IN_AREA = { "TASK::TASK_WANDER_IN_AREA", "h,v3,f32,f32,f32,b->" }
 SLOW.N_TASK_COMBAT_PED = { "TASK::TASK_COMBAT_PED", "h,h,i32,i32,i32,i32->" }
@@ -3029,6 +3031,13 @@ local function zone_start_bank_route(Z: any, P: any): boolean
 		return false
 	end
 	P.target_x, P.target_y, P.target_z, P.target_h = target_x, target_y, target_z, target_h
+	-- Route on the road graph, then finish at an inward-offset bank-side parking target.
+	local inward_x, inward_y = Z.x - target_x, Z.y - target_y
+	local inward_len = math.sqrt(inward_x * inward_x + inward_y * inward_y)
+	if inward_len > 0.001 then inward_x, inward_y = inward_x / inward_len, inward_y / inward_len end
+	P.park_x = target_x + inward_x * (CFG.zone_parking_offset or 4.0)
+	P.park_y = target_y + inward_y * (CFG.zone_parking_offset or 4.0)
+	P.park_z, P.park_h = target_z, target_h
 	Z.dispatch_destinations = Z.dispatch_destinations or {}
 	Z.dispatch_destinations[slot] = { x = target_x, y = target_y, z = target_z }
 	local bank_distance = dist(target_x, target_y, target_z, Z.x, Z.y, Z.z)
@@ -3066,14 +3075,33 @@ local function zone_update_officers(Z: any, player_ped: any, step: number): ()
 			O.patrol_timer = (O.patrol_timer or 0.0) + math.max(0.0, step or 0.0)
 			if O.phase == "driving" and O.target_x then
 				local vx, vy, vz = nat(N.GET_ENTITY_COORDS, O.vehicle, true)
-				if type(vx) == "number" and dist(vx, vy, vz, O.target_x, O.target_y, O.target_z) <= (CFG.zone_arrival_radius or 18.0) then
+				if type(vx) == "number" and dist(vx, vy, vz, O.target_x, O.target_y, O.target_z) <= math.max(12.0, (CFG.zone_arrival_radius or 10.0) + 3.0) then
+					-- Do not dismount at the road node. Let the vehicle park at the bank-side offset first.
+					local ok_park, park_err = pcall(vise.native.call, SLOW.N_TASK_VEH_PARK[1], SLOW.N_TASK_VEH_PARK[2],
+						O.ped, O.vehicle, O.park_x or O.target_x, O.park_y or O.target_y, O.park_z or O.target_z, O.park_h or 0.0, 1, 2.0, true)
+					if ok_park then
+						O.phase, O.timer = "parking", 0.0
+						log_(string.format("[bhm] cruiser entering bank-side final park bank=%d target=(%.1f,%.1f,%.1f)", Z.i, O.park_x or O.target_x, O.park_y or O.target_y, O.park_z or O.target_z))
+					else
+						log_("[bhm] final park task failed; officer remains in cruiser: " .. tostring(park_err))
+						O.phase, O.timer = "parking_failed", 0.0
+					end
+				end
+			elseif O.phase == "parking" then
+				local vx, vy, vz = nat(N.GET_ENTITY_COORDS, O.vehicle, true)
+				if type(vx) == "number" and dist(vx, vy, vz, O.park_x or O.target_x, O.park_y or O.target_y, O.park_z or O.target_z) <= (CFG.zone_arrival_radius or 10.0) then
 					local ok_leave = pcall(vise.native.call, SLOW.N_TASK_LEAVE_ANY_VEHICLE[1], SLOW.N_TASK_LEAVE_ANY_VEHICLE[2], O.ped, 0, 0)
 					if ok_leave then
 						O.phase, O.timer = "exiting", 0.0
-						log_(string.format("[bhm] cruiser reached bank-side parking node bank=%d; dismount requested (arrival <= %.1fm)",
-							Z.i, CFG.zone_arrival_radius or 7.0))
+						log_(string.format("[bhm] cruiser parked bank-side; dismount requested bank=%d", Z.i))
 					end
+				elseif O.timer >= 18.0 then
+					O.phase, O.timer = "parking_failed", 0.0
+					log_("[bhm] final park task timed out; officer remains in cruiser")
 				end
+			elseif O.phase == "parking_failed" then
+				-- Keep the officer in the vehicle instead of abandoning it in traffic.
+				if O.timer >= 10.0 then O.phase, O.timer = "parking", 0.0 end
 			elseif O.phase == "exiting" then
 				if nat(SLOW.N_IN_VEHICLE, O.ped, false) ~= true then
 					O.phase, O.timer, O.patrol_timer = "patrol", 0.0, (CFG.zone_foot_patrol_refresh or 24.0)
@@ -3164,7 +3192,7 @@ local function zone_spawn_cruiser(Z: any, player_ped: unknown, step: number): ()
 				table.insert(Z.cops, P.driver)
 				Z.officers = Z.officers or {}
 				if not P.officer_recorded then
-					table.insert(Z.officers, { ped = P.driver, vehicle = P.vehicle, target_x = P.target_x, target_y = P.target_y, target_z = P.target_z, phase = "driving", timer = 0.0, patrol_timer = 0.0 })
+					table.insert(Z.officers, { ped = P.driver, vehicle = P.vehicle, target_x = P.target_x, target_y = P.target_y, target_z = P.target_z, park_x = P.park_x or P.target_x, park_y = P.park_y or P.target_y, park_z = P.park_z or P.target_z, park_h = P.park_h or P.target_h or 0.0, phase = "driving", timer = 0.0, patrol_timer = 0.0 })
 					P.officer_recorded = true
 				end
 				if SLOW.debug == true then
