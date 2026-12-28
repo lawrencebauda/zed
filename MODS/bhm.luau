@@ -34,7 +34,7 @@ local CFG = {
 	zone_blinks = 2,               -- how many times the red zone blinks when the timer runs out (0 = no blink)
 	zone_blink_speed = 0.1,       -- BLINK SPEED: seconds for each off and each on; smaller = faster
 	zone_patrol_enabled = true,    -- dispatch native cops toward the bank when the alarm trips
-	responding_unit_esp = false, -- DEBUG ESP + entity minimap blips for spawned police cruisers, officers and helicopter; disabled for performance/debug isolation
+	responding_unit_esp = false, -- DEBUG ESP: spawned cruiser/officer labels and entity blips; KEEP DISABLED for performance
 	native_call_audit = false, -- true logs wrapper-routed native call counts every 5 seconds
 	civilian_evacuation = true, -- evacuate civilians only after the bank alarm actually trips
 	civilian_evacuation_scan_radius = 55.0, -- radius used to locate nearby ambient peds around each bank
@@ -57,7 +57,7 @@ local CFG = {
 	zone_helicopter_altitude = 42.0, -- orbit height above the bank centre (metres); ESP uses this exact value
 	zone_helicopter_max_height = 85, -- native maximum flight height above terrain/obstructions
 	zone_helicopter_min_height = 35, -- native minimum clearance above terrain
-	zone_helicopter_path_esp = false, -- draw projected dots for the helicopter's circular route and altitude; disabled for performance/debug isolation
+	zone_helicopter_path_esp = false, -- DEBUG ESP: projected helicopter route/altitude dots; KEEP DISABLED for performance
 	zone_helicopter_path_segments = 36, -- number of dots around the projected orbit (8-72)
 	zone_helicopter_pursuit_speed = 42.0, -- cruise speed while following a wanted player
 	zone_helicopter_pursuit_radius = 32.0, -- preferred distance from the wanted player
@@ -116,7 +116,7 @@ local CFG = {
 	timer_show_radius = 120.0,       -- metres from the bank door where the timer is visible
 	back_key = "BACK",               -- always stops drilling
 	stop_keys = { "W", "A", "S", "D", "SPACE" }, -- moving also stops drilling
-	redzone_esp = true,            -- DEBUG: show all banks' red zone blips on the minimap (NO alarm / NO wanted level)
+	redzone_esp = false,           -- DEBUG ESP: all-bank test circles only; KEEP DISABLED. Active red-zone blip/circle is separate and MUST remain enabled.
 	hot_reload = true,             -- automatically reload bhm.luau when edited externally (if VISE exposes a reload/fs API)
 	hot_reload_interval = 1.0,     -- seconds between external file checks
 	hot_reload_path = "bhm.luau",  -- script filename/path to watch for external edits
@@ -244,7 +244,7 @@ do
 		CFG[key] = value
 	end
 	for _, key in ipairs({ "civilian_evacuation", "civilian_redzone_reentry_block", "zone_patrol_enabled",
-		"zone_helicopter_enabled", "zone_helicopter_path_esp", "responding_unit_esp" }) do
+		"zone_helicopter_enabled", "zone_helicopter_path_esp", "responding_unit_esp", "redzone_esp" }) do
 		if type(CFG[key]) ~= "boolean" then CFG[key] = true end
 	end
 end
@@ -3091,12 +3091,18 @@ end
 
 local function responding_unit_esp_sync(dt: number?): ()
 	if CFG.responding_unit_esp ~= true and CFG.zone_helicopter_path_esp ~= true then
-		debug_cop_esp_clear()
-		table.clear(SLOW.responding_esp_items)
-		table.clear(SLOW.responding_esp_status)
-		table.clear(SLOW.helicopter_path_esp_items)
+		-- One-time cleanup only. With every diagnostic ESP disabled, do no
+		-- per-tick entity scans, allocations, native calls, or projection work.
+		if not SLOW.debug_esp_cleared then
+			debug_cop_esp_clear()
+			table.clear(SLOW.responding_esp_items)
+			table.clear(SLOW.responding_esp_status)
+			table.clear(SLOW.helicopter_path_esp_items)
+			SLOW.debug_esp_cleared = true
+		end
 		return
 	end
+	SLOW.debug_esp_cleared = false
 	if CFG.responding_unit_esp ~= true then
 		debug_cop_esp_clear()
 	else
@@ -3225,8 +3231,9 @@ if UI then
 		local uv = { 0, 0, 0, 0 }
 		local arrow_uv = { 0, 0, 0, 0 }
 		UI.hud(function(dt: number)
-			-- No per-frame camera/native/projection work when the unit ESP is disabled.
-			if CFG.responding_unit_esp ~= true or (UI.busy and UI.busy()) then return end
+			-- DO NOT DISABLE THIS: required custom helicopter blip/rotor/arrow effect.
+			-- This is gameplay navigation feedback, not a diagnostic ESP overlay.
+			if (UI.busy and UI.busy()) then return end
 			local Draw = UI.draw
 			spin = (spin + dt * SPIN_RPS) % 1.0
 			-- The same custom off-screen rotor/arrow effect must cover both
@@ -4009,6 +4016,8 @@ function SLOW.zone_esp_clear()
 	end
 end
 function SLOW.zone_esp_sync()
+	-- Diagnostic all-bank circles only. The active robbery zone is created by
+	-- SLOW.zone_make/Z.show below and must never be controlled by this toggle.
 	if not CFG.redzone_esp then
 		-- Once cleared, avoid even the cleanup call on every gameplay tick.
 		if SLOW.esp_blips and next(SLOW.esp_blips) ~= nil then SLOW.zone_esp_clear() end
@@ -4046,6 +4055,7 @@ function SLOW.zone_blink(Z, dt: number)
 		if type(Z.show) == "function" then Z.show() end
 	end
 end
+-- DO NOT DISABLE THIS: creates the active red-zone state and its required minimap blip/circle.
 function SLOW.zone_make(i: number)
 	local v = VAULTS[i]
 	if not v or CFG.red_zone_seconds <= 0 then return end
@@ -4073,6 +4083,7 @@ function SLOW.zone_make(i: number)
 		end
 	end
 	-- the game's own police wanted area style (blip_style_wanted_radius): a circle, no pin
+	-- DO NOT DISABLE THIS: the active red-zone minimap circle is required gameplay feedback.
 	Z.show = function()
 		red("circle", pcall(vise.native.call, "MAP::BLIP_ADD_FOR_RADIUS", "u32,v3,f32,b->i32", LOOK.zone_style, cx, cy, cz, r, false))
 	end
@@ -5495,7 +5506,8 @@ vise.on_tick(function(dt: number)
 
 		-- wanted: nothing may be cleared, now or after the stars are lost
 		if w > 0 then S.job_wanted = true; SLOW.absolve_wait, SLOW.clean_left, S.job = false, 0, nil end
-		SLOW.zone_esp_sync()
+		-- Diagnostic all-bank ESP is disabled by default; skip its sync entirely.
+		if CFG.redzone_esp == true then SLOW.zone_esp_sync() end
 
 		for i in pairs(T.seen) do
 			if not S.alarm_off[i] and not T.rung[i] and not T.timers[i] then T.seen[i] = nil end
