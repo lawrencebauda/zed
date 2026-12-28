@@ -11,77 +11,8 @@ local MOD_VERSION = "1.0.15"
 local CFG = {
 	dev_keys = false, -- Ctrl+Numpad set-up keys and Ctrl+arrow drill nudges (for mapping)
 	mapping_menu = false, -- F9 mapping menu (add or fix a vault yourself). Set true to turn it on
-	stand_side = 0.0,              -- shift Lucia and the drill sideways at the door, metres (+ = her right)
-	enter_anim = true,             -- play the kneel-down clip before drilling
-	enter_side = -0.55,            -- where the kneel-down starts, metres from the drill spot (- = her left); cancels its drift
-	enter_cut = 0.35,              -- how much of the kneel-down clip plays before drilling (0-1)
-	enter_max_seconds = 3.0,       -- never wait longer than this for the kneel-down
-	cancel_exit_seconds = 4,     -- stand-up time on cancel before you get control back
-	drill_seconds = 15.0,          -- time to hold F until the vault opens (only without the minigame)
-	door_radius = 1.5,             -- how close to the vault's door spot Lucia must stand to start drilling
-	cancel_radius = 2.0,           -- walking further than this from the door stops the drill
-	alarm_radius = 1.6,            -- how close to the alarm box you must be to cut the alarm
-	alarm_link_radius = 60.0,      -- an alarm box belongs to a vault door within this distance
-	remember_security = false,     -- true keeps cut alarms and wiped cameras after a restart
-	pc_wipes_cameras = true,       -- the security PC hack also wipes the cloud CCTV (no need to shoot the rack)
-	pc_radius = 1.2,               -- how close to the security PC you must be to cut the alarm there
-	pc_seconds = 4,                -- hold E this long at the security PC to cut the vault alarm
-	vault_scan_radius = 15.0,      -- cash piles within this distance mark a vault
-	heist_seconds = 10,           -- countdown after the alarm is cut (0 = off); at zero the bank alarm goes off
-	red_zone_seconds = 300,        -- timer ran out while you were outside: how long the red zone stays on the bank
-	zone_blinks = 2,               -- how many times the red zone blinks when the timer runs out (0 = no blink)
-	zone_blink_speed = 0.1,       -- BLINK SPEED: seconds for each off and each on; smaller = faster
-	zone_patrol_enabled = true,    -- dispatch native cops toward the bank when the alarm trips
-	responding_unit_esp = false, -- DEBUG ESP: spawned cruiser/officer labels and entity blips; KEEP DISABLED for performance
-	native_call_audit = false, -- true logs wrapper-routed native call counts every 5 seconds
-	civilian_evacuation = true, -- evacuate civilians only after the bank alarm actually trips
-	civilian_evacuation_scan_radius = 55.0, -- radius used to locate nearby ambient peds around each bank
-	civilian_evacuation_scan_seconds = 8.0, -- keep discovering civilians briefly after alarm activation
-	civilian_evacuation_scan_interval = 0.75, -- seconds between discovery passes
-	civilian_evacuation_max_peds = 64, -- per-bank tracking cap
-	civilian_redzone_reentry_block = true, -- repeatedly drive civilians back out while the bank red zone is active
-	civilian_evacuation_reissue_seconds = 2.0, -- reassert flee task if an ambient scenario interrupts it
-	zone_patrol_refresh = 5.0,     -- seconds between police patrol/response dispatches in an active red zone
-	zone_cruisers_max = 3,         -- max active cruiser responses per red zone
-	zone_helicopter_enabled = true, -- spawn one native police helicopter to patrol each active bank red zone
-	zone_helicopter_model = "0x964E35F77D2E6F77", -- buzzard (MM3-64 model key; VISE Menu vehicle model name: buzzard)
-	zone_helicopter_range_multiplier = 1.0, -- HELICOPTER FLIGHT RANGE: scales horizontal spawn distance and patrol-orbit radius (1.0 = default, 2.0 = 2x, 0.5 = half)
-	zone_helicopter_spawn_radius = 90.0, -- base distance outside the red-zone centre; scaled by zone_helicopter_range_multiplier
-	zone_helicopter_spawn_altitude = 48.0, -- initial airborne spawn height above the bank centre
-	zone_helicopter_min_clearance = 55, -- legacy setting; use zone_helicopter_max_height/min_height below
-	zone_helicopter_patrol_radius = 48.0, -- legacy radius; use zone_helicopter_orbit_radius for the exact flight path
-	zone_helicopter_speed = 20.0, -- patrol cruise speed (m/s)
-	zone_helicopter_orbit_radius = 48.0, -- exact horizontal radius around the bank centre (metres)
-	zone_helicopter_altitude = 42.0, -- orbit height above the bank centre (metres); ESP uses this exact value
-	zone_helicopter_max_height = 85, -- native maximum flight height above terrain/obstructions
-	zone_helicopter_min_height = 35, -- native minimum clearance above terrain
-	zone_helicopter_path_esp = false, -- DEBUG ESP: projected helicopter route/altitude dots; KEEP DISABLED for performance
-	zone_helicopter_path_segments = 36, -- number of dots around the projected orbit (8-72)
-	zone_helicopter_pursuit_speed = 42.0, -- cruise speed while following a wanted player
-	zone_helicopter_pursuit_radius = 32.0, -- preferred distance from the wanted player
-	zone_helicopter_pursuit_height = 60.0, -- TASK_HELI_CHASE vertical offset above the followed player (metres)
-	zone_helicopter_pursuit_max_height = 85, -- maximum pursuit flight height
-	zone_helicopter_pursuit_min_height = 35, -- minimum pursuit clearance
-	zone_helicopter_sight_range = 450.0, -- maximum distance at which the pilot can visually identify the wanted player
-	zone_helicopter_suspicion_seconds = 1.5, -- continuous clear sight required before the pilot reports the player to native police AI
-	zone_helicopter_marker_fade_start = 250.0, -- begin shrinking the helicopter HUD marker beyond this distance (metres)
-	zone_helicopter_marker_fade_end = 450.0, -- remove the helicopter HUD marker at or beyond this distance (metres)
-	zone_cruiser_spawn_dist = 45.0, -- distance outside the red zone to spawn responding cruisers
-	zone_cruiser_speed = 35.0, -- urgent response speed in m/s; capped to reduce pedestrian impact risk
-	zone_cruiser_driving_style = 786487, -- shortcut-first urgent response: stop for vehicles (1) and peds (2), swerve around vehicles (4), steer around peds (16) and objects (32), use shortcut links (262144), change lanes around obstructions (524288); no oncoming-lane or straight-line override
-	zone_cruiser_stop_range = 2.0, -- stop close to the assigned bank-side node instead of braking several metres early
 	-- POLICE CRUISER PARKING (EDIT THESE)
-	zone_parking_radius = 7.0, -- PARKING RADIUS: preferred road-node distance in metres from bank centre
-	zone_parking_offset = 4.0, -- move final parking target toward the red-zone centre to pull the cruiser off the road edge
-	zone_parking_separation = 15.0, -- minimum metres between cruiser parking nodes so units do not share an endpoint
-	zone_arrival_radius = 10.0, -- dismount only when cruiser is within this many metres of its assigned parking node
-	zone_foot_patrol_refresh = 24.0, -- seconds between foot patrol task refreshes
-	zone_player_engage = true, -- engage wanted players inside this active red zone
 	-- notice shown when time runs out while you are outside the bank
-	cctv_notice = true,            -- false = no notice
-	cctv_notice_title = "Security",
-	cctv_notice_text = "The police are on their way.",
-	cctv_notice_seconds = 5,
 	-- fade for the mod's own screens (seconds; 0 = instant)
 	fade_in_seconds = 0.25,
 	fade_out_seconds = 0.5,
@@ -128,7 +59,6 @@ local CFG = {
 		{ x = nil, y = nil, z = nil, r = nil }, -- Bank 7 / fleeca downtown
 		{ x = nil, y = nil, z = nil, r = nil }, -- Bank 8 / fleeca vcia
 	},
-	wanted_on_alarm = 4,           -- wanted level when the vault opens with the alarm still armed
 	bank_radius = 45.0,            -- only for vaults with no area points: "in the bank" within this distance of the door
 	debug_overlay = false,         -- boundary visualization OFF by default; boundary geometry/logic remains active
 	debug_key = "F10",             -- shows / hides the boundary debug overlay
@@ -152,33 +82,17 @@ local CFG = {
 	door_hide_fallback = true,     -- if all else fails: hide the door and turn its collision off
 	teleport_fallback = false,     -- old behaviour: move Lucia into the vault instead of opening the door
 	door_system = true,            -- open the vault door through the game's door system (smooth, real swing)
-	drill_anim = true,             -- play the heist drilling animation on Lucia; falls back to the weld pose
-	drill_minigame = false,         -- the drill minigame; false = just hold the drill key (key_drill)
-	mg_seconds = 40.0 / 3,             -- drilling time with both needles in their zones the whole time
-	mg_zone = 0.34,                -- size of the pink zones (part of the gauge)
-	mg_drift = 0.05,               -- how fast the zones wander
-	mg_rise = 0.40,                -- needle speed up while its button is held
-	mg_fall = 0.28,                -- needle speed down while it is not
-	mg_heat_up = 0.15,             -- heat per second for each needle outside its zone
-	mg_heat_down = 0.20,           -- cooling per second while both needles are inside
 	mg_jam_seconds = 3.0,          -- full heat jams the drill this long and costs 10 % progress
 	status_badges = false,         -- the mod's round status badges (off)
 	status_rows = false,           -- with the badges off: true shows the old text rows instead
 	badge_dx = 0,                  -- move the badge row left (+) / right (-) in screen units
 	badge_dy = 0,                  -- move the badge row down (+) / up (-) in screen units
 	native_gauges = true,          -- drill gauges in the game's own HUD style (game glow + buttons); false = the old dials
-	mg_mouse = false,              -- also use the mouse buttons (off: the left button would fire a weapon in hand)
-	key_ring_left = "Q",           -- presses the left drill ring
-	key_ring_right = "E",          -- presses the right drill ring
 	key_stop = "X",                -- stops drilling (Backspace always works too)
-	key_drill = "F",               -- starts the drill at the door (the game's prompt works as well)
 	key_interact = "E",            -- Yasmani's counter, cutting the alarm
-	pad_ring_left = "LT",
-	pad_ring_right = "RT",
 	pad_stop = "B",
 	pad_drill = "Y",
 	pad_interact = "Y",
-	mg_pad_follow = 3.0,           -- how fast a needle follows its controller trigger
 	drill_sound = true,            -- drill sounds (scripts\bhm_sounds\)
 	drill_sound_volume = 0.5,      -- drill sound volume, 0 to 1 (also in VISE's menu: Bank Heist Mod)
 	hack_sound_volume = 0.20,       -- security PC hack sound volume, 0 to 1 (also in VISE's menu: Bank Heist Mod)
@@ -187,7 +101,6 @@ local CFG = {
 	timer_sound_at = 10.0,         -- seconds left when timer.wav plays
 	success_sound_volume = 0.25,    -- success.wav volume, 0 to 1 (plays when disable-security bar hits 100%)
 	sound_switch_delay = 0.6,      -- seconds in / out of the pink zone before the drill sound changes
-	drill_shake = 0.004,           -- how much the drill vibrates while it runs, in metres (0 = off)
 	hold_wanted = false,           -- true blocks all wanted stars in the green box after the alarm is cut (abusable)
 	jason_can_drill = false,       -- true lets Jason drill the vault too (UNTESTED: the drill clips are made for Lucia)
 	kit_required = true,           -- drilling needs Yasmani's vault kit and one charge per vault
@@ -214,6 +127,13 @@ local CFG = {
 	drill_roll = 270.0,            -- drill leaned left/right (degrees)
 	drill_yaw = 95.0,              -- drill turned from Lucia's heading (degrees)
 }
+
+local function merge_cfg(source)
+	for key, value in pairs(source) do CFG[key] = value end
+end
+merge_cfg(require("bhm_cop_deployments"))
+merge_cfg(require("bhm_alarms"))
+merge_cfg(require("bhm_drills"))
 
 -- Normalize externally edited CFG values once at load. Invalid values fall back
 -- to the shipped defaults; bounded values cannot create unbounded scans/spawns.
