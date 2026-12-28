@@ -2963,12 +2963,17 @@ local function zone_entity_exists(ent: any): boolean
 end
 
 local function responding_unit_esp_sync(): ()
-	if CFG.responding_unit_esp ~= true then
+	if CFG.responding_unit_esp ~= true and CFG.zone_helicopter_path_esp ~= true then
 		debug_cop_esp_clear()
 		table.clear(SLOW.responding_esp_items)
 		table.clear(SLOW.responding_esp_status)
 		table.clear(SLOW.helicopter_path_esp_items)
 		return
+	end
+	if CFG.responding_unit_esp ~= true then
+		debug_cop_esp_clear()
+	else
+		-- Entity labels/blips are populated only when the unit ESP toggle is enabled.
 	end
 	local seen: { [any]: boolean } = {}
 	local items, status, heli_path_items = {}, {}, {}
@@ -2984,6 +2989,7 @@ local function responding_unit_esp_sync(): ()
 		end
 	end
 	local function add_entity(ent: any, label: string, colour: number, kind: string)
+		if CFG.responding_unit_esp ~= true then return end
 		if ent == nil or seen[ent] or not zone_entity_exists(ent) then return end
 		seen[ent] = true
 		debug_cop_esp_add(ent, colour)
@@ -3051,7 +3057,7 @@ local function responding_unit_esp_sync(): ()
 	for bank, Z in pairs(SLOW.heist.zones) do add_group(bank, Z, true) end
 	for bank, R in pairs(SLOW.heist.responses) do add_group(bank, R, false) end
 	for ent, id in pairs(SLOW.responding_unit_blips) do
-		if not seen[ent] or not zone_entity_exists(ent) then
+		if CFG.responding_unit_esp ~= true or not seen[ent] or not zone_entity_exists(ent) then
 			local b = buffer.create(4)
 			buffer.writei32(b, 0, id)
 			pcall(vise.native.call, "MAP::REMOVE_BLIP", "buf->", b)
@@ -3065,7 +3071,7 @@ end
 if UI then
 	pcall(function()
 		UI.hud(function(_dt: number)
-			if CFG.responding_unit_esp ~= true or (UI.busy and UI.busy()) then return end
+			if (CFG.responding_unit_esp ~= true and CFG.zone_helicopter_path_esp ~= true) or (UI.busy and UI.busy()) then return end
 			local Draw = UI.draw
 			for _, item in ipairs(SLOW.responding_esp_items) do
 				local x, y = item.x * Draw.width(), item.y * Draw.height()
