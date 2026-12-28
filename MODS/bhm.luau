@@ -2985,8 +2985,12 @@ local function responding_unit_esp_sync(): ()
 			if P.vehicle then add_entity(P.vehicle, string.format("BANK %d  POLICE CRUISER  [SPAWNED]", bank), 3, "vehicle") end
 			if P.driver then add_entity(P.driver, string.format("BANK %d  OFFICER  [SPAWNED]", bank), 1, "ped") end
 		end
-		local cruiser_state = if #cruisers > 0 then tostring(#cruisers) .. " SPAWNED" elseif P then "SPAWNING" else "NONE YET"
-		local officer_state = if #officers > 0 then tostring(#officers) .. " SPAWNED" elseif P and P.ped_req then "SPAWNING" else "NONE YET"
+		local cruiser_state = if #cruisers > 0 then tostring(#cruisers) .. " SPAWNED"
+			elseif P and P.vehicle then "SPAWNED (OFFICER PENDING)"
+			elseif P then "SPAWNING" else "NONE YET"
+		local officer_state = if #officers > 0 then tostring(#officers) .. " SPAWNED"
+			elseif P and P.driver then "SPAWNED"
+			elseif P and P.ped_req then "SPAWNING" else "NONE YET"
 		local line = string.format("BANK %d  |  CRUISERS: %s  |  OFFICERS: %s", bank, cruiser_state, officer_state)
 		if is_zone then
 			local H = R.helicopter
