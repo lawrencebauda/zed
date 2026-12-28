@@ -595,17 +595,7 @@ local S = {
 
 local UI: any = nil
 do
-	-- Prefer the rotated renderer: BHM passes the helicopter arrow bearing to
-	-- Draw.image(..., uv, heading), and this module forwards heading to the
-	-- native sprite renderer. Fall back to the stock kit if the optional module
-	-- has not been installed, so the rest of BHM can still start.
-	local ok, kit = pcall(require, "ui_kit_draw_rotated")
-	if not ok or type(kit) ~= "table" then
-		ok, kit = pcall(require, "ui_kit")
-		if ok and type(kit) == "table" then
-			pcall(vise.log, "[bhm] ui_kit_draw_rotated not found; using ui_kit (helicopter arrow rotation may be unavailable)")
-		end
-	end
+	local ok, kit = pcall(require, "ui_kit")
 	if ok and type(kit) == "table" then
 		UI = kit
 		pcall(UI.input.bind, "extra", { CFG.key_interact }, { CFG.pad_interact }, CFG.key_interact, CFG.pad_interact)
@@ -3111,7 +3101,7 @@ if UI then
 		local CAM_FOV = { "CAMERA::GET_FINAL_RENDERED_CAM_FOV", "->f32" }
 		local spin = 0.0
 		local uv = { 0, 0, 0, 0 }
-		-- arrow.png is loaded as its own texture, not a cell in the UI atlas.
+		local arrow_uv = { 0, 0, 0, 0 }
 		UI.hud(function(dt: number)
 			if UI.busy and UI.busy() then return end
 			local Draw = UI.draw
@@ -3159,25 +3149,22 @@ if UI then
 				uv[1], uv[2], uv[3], uv[4] = u, v, u + 124 / 1024, v + 124 / 1024
 				local size = 23 * k
 				Draw.image(rotor, x - size / 2, y - size / 2, size, size, { 255, 255, 255, a }, uv)
-				-- The screen centre is the bearing origin. The PNG's unrotated
-				-- artwork points up, so rotate it from that reference to the
-				-- marker's screen-space direction (right/left/up/down/diagonals).
-				local arrow = Draw.picture("bhm_images/arrow.png")
+				-- arrow_spin.png holds arrow.png pre-turned in 64 steps (8x8 cells),
+				-- clockwise from up, so the tip turns without a sprite heading.
+				local arrow = Draw.picture("bhm_images/arrow_spin.png")
 				if arrow then
-					local w, h = 18 * k, 18 * k * 261 / 343
-					-- The PNG points up at zero rotation. Rotate both its heading
-					-- and its original above-the-rotor offset by the same bearing,
-					-- so the arrow sits ahead of the rotor toward the helicopter.
-					local arrow_heading = (math.deg(angle) + 90) % 360
-					local heading_rad = math.rad(arrow_heading)
-					local offset = 19 * k
-					local arrow_cx = x + math.sin(heading_rad) * offset
-					local arrow_cy = y - math.cos(heading_rad) * offset
-					local ax, ay = arrow_cx - w / 2, arrow_cy - h / 2
-					-- Use the entire standalone PNG. The old atlas UV crop masked most of
-					-- the arrow artwork, making its rotation appear not to take effect.
-					Draw.image(arrow, ax + 1.0 * k, ay + 1.5 * k, w, h, { 0, 0, 0, 0.45 * a }, nil, arrow_heading)
-					Draw.image(arrow, ax, ay, w, h, { 255, 255, 255, a }, nil, arrow_heading)
+					-- angle is the screen direction to the helicopter (0 = right);
+					-- adding a quarter turn measures it from up, like the artwork.
+					local bearing = (angle + math.pi / 2) % (2 * math.pi)
+					local step = math.floor(bearing / (2 * math.pi) * 64 + 0.5) % 64
+					local au, av = ((step % 8) * 128 + 2) / 1024, ((step // 8) * 128 + 2) / 1024
+					arrow_uv[1], arrow_uv[2], arrow_uv[3], arrow_uv[4] = au, av, au + 124 / 1024, av + 124 / 1024
+					local s = 19 * k -- square cell; the visible chevron is about 14 wide
+					local offset = 19 * k -- distance from the rotor's centre
+					local ax = x + math.cos(angle) * offset - s / 2
+					local ay = y + math.sin(angle) * offset - s / 2
+					Draw.image(arrow, ax + 1.0 * k, ay + 1.5 * k, s, s, { 0, 0, 0, 0.45 * a }, arrow_uv)
+					Draw.image(arrow, ax, ay, s, s, { 255, 255, 255, a }, arrow_uv)
 				end
 			end
 		end)
