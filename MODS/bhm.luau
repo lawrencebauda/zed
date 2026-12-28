@@ -2558,6 +2558,7 @@ SLOW.panic_total = SLOW.panic_total or 0
 SLOW.panic_arrivals = SLOW.panic_arrivals or {}
 SLOW.panic_civilians = SLOW.panic_civilians or {}
 SLOW.panic_pending = SLOW.panic_pending or {}
+SLOW.panic_contained = SLOW.panic_contained or {}
 SLOW.panic_sweep_t = SLOW.panic_sweep_t or 0.0
 -- The ped-list model name for bank security is "securityguardbank".
 -- Resolve it through VISE's JOAAT helper so the model check is exact.
@@ -2611,7 +2612,7 @@ local function npc_in_bank_interior(vi: number, v, x: number, y: number, z: numb
 	return dist(x, y, z, v.door.x, v.door.y, v.door.z) <= 20.0
 end
 
-function SLOW.panic_bank_npcs(vi: number, v): ()
+function SLOW.panic_bank_npcs(vi: number, v, contained: boolean?): ()
 	if SLOW.panic_started[vi] then return end
 	if not WORLD_HELPERS or type(WORLD_HELPERS.get_all_peds) ~= "function" then
 		log_("bank panic: VISE world_helpers unavailable; install VISE 1.2.0 or newer")
@@ -2655,13 +2656,14 @@ function SLOW.panic_bank_npcs(vi: number, v): ()
 						})
 						if is_security then security_queued += 1 end
 					else
-						-- Civilians are evacuated from the bank immediately and marked
-						-- so the recurring access-control scan does not queue duplicates.
+						-- While the player remains inside the red zone, half of the
+						-- civilians panic-flee; the other half stay at their positions.
+						local hold_position = contained == true and math.random() >= 0.5
 						SLOW.panic_civilians[vi] = SLOW.panic_civilians[vi] or {}
 						SLOW.panic_civilians[vi][npc] = true
 						table.insert(SLOW.panic_queue, {
 							ped = npc, x = v.door.x, y = v.door.y, z = v.door.z,
-							bank = vi, police = false
+							bank = vi, police = false, hold = hold_position
 						})
 					end
 					queued += 1
@@ -2709,8 +2711,9 @@ vise.on_tick(function(_dt: number)
 									and npc_in_bank_interior(bank_index, bank, px, py, pz)
 									and not handled[ped] then
 									handled[ped] = true
-									table.insert(SLOW.panic_queue, { ped = ped, x = bank.door.x, y = bank.door.y, z = bank.door.z, bank = bank_index, police = false })
-									log_("bank access control: civilian entering tripped bank; evacuation queued for bank " .. tostring(bank_index))
+									local hold_position = SLOW.panic_contained[bank_index] == true and math.random() >= 0.5
+									table.insert(SLOW.panic_queue, { ped = ped, x = bank.door.x, y = bank.door.y, z = bank.door.z, bank = bank_index, police = false, hold = hold_position })
+									log_("bank access control: civilian entering tripped bank; panic response queued for bank " .. tostring(bank_index))
 								end
 							end
 						end
@@ -2735,6 +2738,13 @@ vise.on_tick(function(_dt: number)
 					table.insert(SLOW.panic_arrivals, { ped = item.ped, bank = item.bank, security = item.security, tx = item.tx, ty = item.ty, tz = item.tz, age = 0.0 })
 				else
 					log_("bank panic: unique defensive move failed at bank " .. tostring(item.bank) .. ": " .. tostring(err))
+				end
+			elseif item.hold then
+				-- Non-fleeing civilians remain at their current position.
+				ok, err = pcall(vise.native.call, N.TASK_GUARD_CURRENT_POSITION[1], N.TASK_GUARD_CURRENT_POSITION[2],
+					item.ped, 0.0, 0.0, false)
+				if not ok then
+					log_("bank panic: civilian hold-position task failed for bank " .. tostring(item.bank) .. ": " .. tostring(err))
 				end
 			else
 				ok, err = pcall(vise.native.call, N.TASK_FLEE_COORD[1], N.TASK_FLEE_COORD[2],
@@ -4821,6 +4831,7 @@ vise.on_tick(function(dt: number)
 			T.timers[bvi], T.focus, T.seen[bvi] = CFG.heist_seconds, bvi, true
 			SLOW.panic_started[bvi] = nil
 			SLOW.panic_pending[bvi] = nil
+			SLOW.panic_contained[bvi] = nil
 		end
 
 		local function ring(i: number, quiet: boolean?, from_zone: boolean?)
@@ -4918,16 +4929,21 @@ vise.on_tick(function(dt: number)
 				end
 				-- 2D radius only so approaching from >15m above/below still triggers
 				local within = math.sqrt((x - Z.x) ^ 2 + (y - Z.y) ^ 2) <= Z.r
-				if not within then
-					Z.armed = true -- someone already inside the circle at zero has to leave it first
-					if SLOW.panic_pending[Z.i] then
-						local bank = VAULTS[Z.i]
-						if bank then
-							SLOW.panic_pending[Z.i] = nil
-							SLOW.panic_bank_npcs(Z.i, bank)
-							log_(string.format("bank NPC response: timer expired and player exited red zone; evacuation/defensive hold started at bank %d", Z.i))
+				if SLOW.panic_pending[Z.i] then
+					local bank = VAULTS[Z.i]
+					if bank then
+						SLOW.panic_pending[Z.i] = nil
+						SLOW.panic_contained[Z.i] = within
+						SLOW.panic_bank_npcs(Z.i, bank, within)
+						if within then
+							log_(string.format("bank NPC response: timer expired inside red zone; 50%% panic flee, 50%% hold position at bank %d", Z.i))
+						else
+							log_(string.format("bank NPC response: timer expired outside red zone; civilian evacuation started at bank %d", Z.i))
 						end
 					end
+				end
+				if not within then
+					Z.armed = true -- someone already inside the circle at zero has to leave it first
 				elseif Z.armed then
 					Z.armed = false
 					-- first entry or re-entry with wanted level below target raises wanted level
