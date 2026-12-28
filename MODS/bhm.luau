@@ -116,7 +116,7 @@ local CFG = {
 	back_key = "BACK",               -- always stops drilling
 	stop_keys = { "W", "A", "S", "D", "SPACE" }, -- moving also stops drilling
 	redzone_esp = false,           -- true = show all banks' red zone blips on the minimap for debugging (NO alarm / NO wanted level)
-	hot_reload = true,             -- automatically reload bhm.luau when edited externally (if VISE exposes a reload/fs API)
+	hot_reload = false,            -- disabled: repeated reloads duplicate HUD callbacks and native blips
 	hot_reload_interval = 1.0,     -- seconds between external file checks
 	hot_reload_path = "bhm.luau",  -- script filename/path to watch for external edits
 	redzone_banks = {              -- per-bank red zone override: { x = nil, y = nil, z = nil, r = nil } (nil = use bank/orange area default)
@@ -3088,9 +3088,60 @@ local function responding_unit_esp_sync(): ()
 	SLOW.helicopter_path_esp_items = heli_path_items
 end
 
--- Police helicopter screen marker: centred PNG reticle.
--- The arrow PNG artwork points up at 0 degrees; positive heading follows
--- screen-clockwise bearing (right=90, down=180, left=270).
+-- Police helicopter screen marker: one projected reticle for the nearest active aircraft.
+-- The arrow artwork points up at 0 degrees; positive heading is screen-clockwise.
+if UI then
+	pcall(function()
+		local FADE_SECONDS = 0.5
+		local SPIN_RPS = 0.35
+		local spin = 0.0
+		local Draw = UI.draw
+		local arrow_pic = Draw.picture("bhm_images/arrow.png", "bhm_helicopter_arrow")
+		local heli_pic = Draw.picture("bhm_images/heli_spin.png", "bhm_helicopter_spin")
+		UI.hud(function(dt: any)
+			if UI.busy and UI.busy() then return end
+			local frame_dt = if type(dt) == "number" then math.max(0.0, dt) else 0.0
+			spin = (spin + frame_dt * SPIN_RPS) % 1.0
+			local best_m, best_alpha = nil, 0.0
+			-- Update all fades, but render only one eligible aircraft marker.
+			for _, Z in pairs(SLOW.heist and SLOW.heist.zones or {}) do
+				local H = Z.helicopter
+				local m = H and H.mark
+				if m then
+					local target_alpha = tonumber(m.target_alpha) or 0.0
+					local step = frame_dt / FADE_SECONDS
+					local cur_alpha = H.mark_alpha or 0.0
+					if cur_alpha < target_alpha then
+						cur_alpha = math.min(target_alpha, cur_alpha + step)
+					else
+						cur_alpha = math.max(target_alpha, cur_alpha - step)
+					end
+					H.mark_alpha = cur_alpha
+					if cur_alpha > best_alpha and m.in_range then
+						best_m, best_alpha = m, cur_alpha
+					end
+				end
+			end
+			-- m.x/m.y is the real projection when visible, or the safe-edge
+			-- bearing position when off-screen. Both PNG layers share this anchor.
+			if best_m and best_alpha > 0.005 then
+				local x = (tonumber(best_m.x) or 0.5) * Draw.width()
+				local y = (tonumber(best_m.y) or 0.5) * Draw.height()
+				local k = (tonumber(best_m.scale) or 1.0) * Draw.height() / 1080
+				local bearing_deg = math.deg(tonumber(best_m.bearing) or 0.0) % 360
+				local tint = { 255, 255, 255, best_alpha }
+				if heli_pic then
+					local hs = 42.0 * k
+					Draw.image(heli_pic, x - hs / 2, y - hs / 2, hs, hs, tint, nil, spin * 360.0)
+				end
+				if arrow_pic then
+					local as = 76.0 * k
+					Draw.image(arrow_pic, x - as / 2, y - as / 2, as, as, tint, nil, bearing_deg)
+				end
+			end
+		end)
+	end)
+end
 if UI then
 	pcall(function()
 		local FADE_SECONDS = 0.5
@@ -3494,11 +3545,43 @@ end
 -- The marker is a proximity HUD cue, not a wanted-only marker. Keep it visible during
 -- ordinary patrol, smoothly shrink it as the player gets farther away, and remove it
 -- outside the configured range so it fades out with distance.
+local HELI_BLIP_STORAGE_KEY = "bhm_helicopter_blips"
+local function heli_blip_storage_remove(id: number): ()
+	local ids = {}
+	local ok, saved = pcall(vise.storage.get, HELI_BLIP_STORAGE_KEY)
+	if ok and type(saved) == "table" then ids = saved end
+	for i = #ids, 1, -1 do if ids[i] == id then table.remove(ids, i) end end
+	pcall(vise.storage.set, HELI_BLIP_STORAGE_KEY, ids)
+end
+local function heli_blip_storage_add(id: number): ()
+	local ids = {}
+	local ok, saved = pcall(vise.storage.get, HELI_BLIP_STORAGE_KEY)
+	if ok and type(saved) == "table" then ids = saved end
+	for _, existing in ipairs(ids) do if existing == id then return end end
+	table.insert(ids, id)
+	pcall(vise.storage.set, HELI_BLIP_STORAGE_KEY, ids)
+end
+-- Clear native helicopter blips left behind by earlier script instances.
+do
+	local ok, saved = pcall(vise.storage.get, HELI_BLIP_STORAGE_KEY)
+	if ok and type(saved) == "table" then
+		for _, id in ipairs(saved) do
+			if type(id) == "number" and id > 0 then
+				local b = buffer.create(4)
+				buffer.writei32(b, 0, id)
+				pcall(vise.native.call, "MAP::REMOVE_BLIP", "buf->", b)
+			end
+		end
+	end
+	pcall(vise.storage.set, HELI_BLIP_STORAGE_KEY, {})
+end
 local function zone_helicopter_blip_remove(H: any): ()
 	if H.blip and H.blip > 0 then
+		local id = H.blip
 		local b = buffer.create(4)
-		buffer.writei32(b, 0, H.blip)
+		buffer.writei32(b, 0, id)
 		pcall(vise.native.call, "MAP::REMOVE_BLIP", "buf->", b)
+		heli_blip_storage_remove(id)
 	end
 	H.blip, H.blip_attached = nil, false
 end
@@ -3525,6 +3608,7 @@ local function zone_helicopter_blip_create(Z: any, H: any): boolean
 		return false
 	end
 	H.blip, H.blip_attached = blip_id, false
+	heli_blip_storage_add(blip_id)
 	local sprite_ok, sprite_err = pcall(vise.native.call,
 		SLOW.N_SET_BLIP_SPRITE[1], SLOW.N_SET_BLIP_SPRITE[2], blip_id, helicopter_icon, true)
 	if not sprite_ok then
@@ -3716,9 +3800,12 @@ local function zone_spawn_helicopter(Z: any, player_ped: any, step: number): ()
 			local draw_x, draw_y = cx, cy
 			local bearing = 0.0
 			if on_screen then
-				-- The aircraft itself is the visible native-style marker; suppress
-				-- every custom arrow/X element while it is on the player's screen.
-				draw_x, draw_y = cx, cy
+				-- Keep the custom marker on the actual helicopter screen projection.
+				draw_x, draw_y = sx, sy
+				local screen_dx, screen_dy = sx - cx, sy - cy
+				if math.abs(screen_dx) > 0.0001 or math.abs(screen_dy) > 0.0001 then
+					bearing = math.atan2(screen_dx, -screen_dy)
+				end
 			else
 				-- Off-screen: compute the camera-relative bearing and pin the same
 				-- center anchor to the safe-box edge until the aircraft re-enters view.
@@ -3792,7 +3879,7 @@ local function zone_spawn_helicopter(Z: any, player_ped: any, step: number): ()
 				visible = on_screen,
 				offscreen = not on_screen,
 				in_range = in_range,
-				target_alpha = (not on_screen) and range_alpha or 0.0,
+				target_alpha = in_range and range_alpha or 0.0,
 				scale = 1.0 - 0.4 * far,
 				bearing = bearing,
 			}
