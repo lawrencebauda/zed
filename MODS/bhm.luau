@@ -67,6 +67,7 @@ local CFG = {
 	zone_helicopter_suspicion_seconds = 1.5, -- continuous clear sight required before the pilot reports the player to native police AI
 	zone_helicopter_marker_fade_start = 250.0, -- begin shrinking the helicopter HUD marker beyond this distance (metres)
 	zone_helicopter_marker_fade_end = 450.0, -- remove the helicopter HUD marker at or beyond this distance (metres)
+	zone_helicopter_marker_debug = true, -- draw a debug ring/crosshair at the exact 4x4 marker anchor; disable after calibration
 	zone_cruiser_spawn_dist = 45.0, -- distance outside the red zone to spawn responding cruisers
 	zone_cruiser_speed = 35.0, -- urgent response speed in m/s; capped to reduce pedestrian impact risk
 	zone_cruiser_driving_style = 786487, -- shortcut-first urgent response: stop for vehicles (1) and peds (2), swerve around vehicles (4), steer around peds (16) and objects (32), use shortcut links (262144), change lanes around obstructions (524288); no oncoming-lane or straight-line override
@@ -3117,6 +3118,19 @@ if UI then
 					local rotor = a > 0.005 and Draw.picture("bhm_images/heli_spin.png")
 					if rotor then
 						local x, y = m.x * Draw.width(), m.y * Draw.height()
+						-- Debug ring = exact marker anchor in the 4x4 safe matrix. The
+						-- arrow PNG is positioned from this same x/y anchor below.
+						if m.debug then
+							local ring_r = 18.0
+							for seg = 0, 31 do
+								local angle = (seg / 32) * math.pi * 2.0
+								local px = x + math.cos(angle) * ring_r
+								local py = y + math.sin(angle) * ring_r
+								Draw.rect(px - 1.5, py - 1.5, 3.0, 3.0, { 255, 70, 70, a })
+							end
+							Draw.rect(x - 3.0, y - 1.0, 6.0, 2.0, { 255, 255, 255, a })
+							Draw.rect(x - 1.0, y - 3.0, 2.0, 6.0, { 255, 255, 255, a })
+						end
 						local k = m.scale * Draw.height() / 1080
 						local frame = math.floor(spin * 64) % 64
 						local u, v = ((frame % 8) * 128 + 2) / 1024, ((frame // 8) * 128 + 2) / 1024
@@ -3715,50 +3729,65 @@ local function zone_spawn_helicopter(Z: any, player_ped: any, step: number): ()
 			local far = math.clamp((marker_distance - fade_from) / math.max(1.0, fade_to - fade_from), 0.0, 1.0)
 			local in_range = marker_distance <= sight_range and marker_distance < fade_to
 			local range_alpha = in_range and (1.0 - far) or 0.0
-			-- Check if heli is actually on-screen inside the red safe box
+			-- Project the helicopter into the 4x4 HUD safe matrix. The world-to-screen
+			-- native is valid only for points in front of the camera; when the aircraft
+			-- is behind the player it can return false and leave its output buffers stale.
 			local sx_buf, sy_buf = buffer.create(4), buffer.create(4)
-			local ok, visible = pcall(vise.native.call, SLOW.N_ESP_WORLD_TO_SCREEN[1], SLOW.N_ESP_WORLD_TO_SCREEN[2],
+			local project_ok, project_visible = pcall(vise.native.call,
+				SLOW.N_ESP_WORLD_TO_SCREEN[1], SLOW.N_ESP_WORLD_TO_SCREEN[2],
 				hx, hy, hz + 3.5, sx_buf, sy_buf)
-			local on_screen = ok and visible == true
-			local sx = on_screen and buffer.readf32(sx_buf, 0) or cx
-			local sy = on_screen and buffer.readf32(sy_buf, 0) or cy
+			local sx = project_ok and project_visible == true and buffer.readf32(sx_buf, 0) or cx
+			local sy = project_ok and project_visible == true and buffer.readf32(sy_buf, 0) or cy
+			local on_screen = project_ok and project_visible == true
 			local inside_box = on_screen and sx >= min_x and sx <= max_x and sy >= min_y and sy <= max_y
-			-- Preserve last edge position so when you look at the helicopter, the blip fades out in place
-			local draw_x = (H.mark and H.mark.x) or cx
-			local draw_y = (H.mark and H.mark.y) or cy
-			local arrow_dir = (H.mark and H.mark.arrow_dir) or "up"
+			local draw_x, draw_y = cx, cy
+			local arrow_dir = "up"
 			local view_alpha = 1.0
+			local dx_s, dy_s = 0.0, -1.0
+			local cam_ok, crx, cry, crz = pcall(vise.native.call,
+				"CAM::GET_GAMEPLAY_CAM_ROT", "i32->v3", 2)
+			local inv_d = 1.0 / math.max(0.001, marker_distance)
+			local tx, ty, tz = (hx - px) * inv_d, (hy - py) * inv_d, (hz - pz) * inv_d
+			if cam_ok and type(crx) == "number" and type(crz) == "number" then
+				local pr, yr = math.rad(crx), math.rad(crz)
+				local cp, sp = math.cos(pr), math.sin(pr)
+				local cyr, syr = math.cos(yr), math.sin(yr)
+				local fx, fy, fz = -syr * cp, cyr * cp, sp
+				local rx, ry, rz = cyr, syr, 0.0
+				local forward_dot = fx * tx + fy * ty + fz * tz
+				local smooth = math.clamp((forward_dot - 0.55) / (0.88 - 0.55), 0.0, 1.0)
+				view_alpha = 1.0 - (smooth * smooth * (3.0 - 2.0 * smooth))
+				-- Use camera right + camera forward for the off-screen bearing. Unlike
+				-- camera-up, forward remains non-zero when the heli is directly behind,
+				-- so the indicator cannot freeze at its previous edge coordinate.
+				dx_s = rx * tx + ry * ty + rz * tz
+				dy_s = -(fx * tx + fy * ty + fz * tz)
+			else
+				-- Stable fallback if the camera native is unavailable.
+				local heading = math.rad(tonumber(nat(N.GET_ENTITY_HEADING, player_ped)) or 0.0)
+				local fx, fy = -math.sin(heading), math.cos(heading)
+				local rx, ry = math.cos(heading), math.sin(heading)
+				dx_s = rx * tx + ry * ty
+				dy_s = -(fx * tx + fy * ty)
+			end
 			if inside_box then
+				-- The actual helicopter is visible inside the safe matrix: hide the
+				-- edge cue, but continue refreshing the native map blip below.
 				view_alpha = 0.0
 			else
-				-- ALWAYS compute camera-relative direction so the blip updates live even when heli is off-screen
-				local dx_s, dy_s = sx - cx, sy - cy
-				local cam_ok, crx, cry, crz = pcall(vise.native.call, "CAM::GET_GAMEPLAY_CAM_ROT", "i32->v3", 2)
-				if cam_ok and type(crx) == "number" and type(crz) == "number" and marker_distance > 0.001 then
-					local pr, yr = math.rad(crx), math.rad(crz)
-					local cp, sp = math.cos(pr), math.sin(pr)
-					local cyr, syr = math.cos(yr), math.sin(yr)
-					local fx, fy, fz = -syr * cp, cyr * cp, sp
-					local rx, ry, rz = cyr, syr, 0.0
-					local ux, uy, uz = syr * sp, -cyr * sp, cp
-					local inv_d = 1.0 / marker_distance
-					local tx, ty, tz = (hx - px) * inv_d, (hy - py) * inv_d, (hz - pz) * inv_d
-					local dot = fx * tx + fy * ty + fz * tz
-					local t = math.clamp((dot - 0.55) / (0.88 - 0.55), 0.0, 1.0)
-					view_alpha = 1.0 - (t * t * (3.0 - 2.0 * t))
-					if not on_screen then
-						dx_s = rx * tx + ry * ty + rz * tz
-						dy_s = -(ux * tx + uy * ty + uz * tz)
-					end
+				-- Use real projected coordinates only for an on-screen point outside
+				-- the safe matrix. Behind/off-screen points always use live camera-space
+				-- bearing; never reuse the previous frame's marker position.
+				if on_screen then
+					dx_s, dy_s = sx - cx, sy - cy
 				end
-				-- Ray-intersect from box center onto the red rectangle perimeter
-				if math.abs(dx_s) > 0.0001 or math.abs(dy_s) > 0.0001 then
+				local magnitude = math.sqrt(dx_s * dx_s + dy_s * dy_s)
+				if magnitude > 0.0001 then
+					dx_s, dy_s = dx_s / magnitude, dy_s / magnitude
 					local scale_x = (math.abs(dx_s) > 0.0001) and (half_w / math.abs(dx_s)) or math.huge
 					local scale_y = (math.abs(dy_s) > 0.0001) and (half_h / math.abs(dy_s)) or math.huge
-					local s = math.min(scale_x, scale_y)
-					draw_x = cx + dx_s * s
-					draw_y = cy + dy_s * s
-					-- Determine which of the 4 cardinal directions the arrow should point
+					local edge_scale = math.min(scale_x, scale_y)
+					draw_x, draw_y = cx + dx_s * edge_scale, cy + dy_s * edge_scale
 					if scale_x <= scale_y then
 						arrow_dir = (dx_s >= 0) and "right" or "left"
 					else
@@ -3769,14 +3798,14 @@ local function zone_spawn_helicopter(Z: any, player_ped: any, step: number): ()
 				draw_y = math.clamp(draw_y, min_y, max_y)
 			end
 			H.mark = {
-				x = draw_x,
-				y = draw_y,
-				visible = on_screen,
-				in_range = in_range,
+				x = draw_x, y = draw_y,
+				visible = on_screen, in_range = in_range,
 				target_alpha = range_alpha * view_alpha,
 				scale = 1.0 - 0.4 * far,
 				above = hz - pz > 8.0,
 				arrow_dir = arrow_dir,
+				debug = CFG.zone_helicopter_marker_debug == true,
+				debug_cx = cx, debug_cy = cy,
 			}
 		end
 		local fade_start = math.max(50.0, tonumber(CFG.zone_helicopter_marker_fade_start) or 250.0)
@@ -3786,12 +3815,23 @@ local function zone_spawn_helicopter(Z: any, player_ped: any, step: number): ()
 		else
 			if not H.blip or H.blip <= 0 then zone_helicopter_blip_create(Z, H) end
 			if H.blip and H.blip > 0 then
+				local exists_ok, exists = pcall(vise.native.call,
+					SLOW.N_DOES_BLIP_EXIST[1], SLOW.N_DOES_BLIP_EXIST[2], H.blip)
+				if not exists_ok or exists ~= true then
+					H.blip, H.blip_attached = nil, false
+					zone_helicopter_blip_create(Z, H)
+				end
+			end
+			if H.blip and H.blip > 0 then
 				local fade = math.max(0.0, math.min(1.0, (marker_distance - fade_start) / (fade_end - fade_start)))
 				local scale = 1.25 - (0.95 * fade)
 				pcall(vise.native.call, SLOW.N_SET_BLIP_SCALE[1], SLOW.N_SET_BLIP_SCALE[2], H.blip, scale)
-				-- Keep the point blip synced directly; do not trust the unverified
-				-- attachment native's return value as proof of a working HUD attachment.
-				pcall(vise.native.call, SLOW.N_SET_BLIP_COORDS[1], SLOW.N_SET_BLIP_COORDS[2], H.blip, hx, hy, hz)
+				-- Refresh the world point every tick from the live vehicle transform.
+				-- This is independent of screen projection, including when behind us.
+				local coord_ok, coord_result = pcall(vise.native.call,
+					SLOW.N_SET_BLIP_COORDS[1], SLOW.N_SET_BLIP_COORDS[2], H.blip, hx, hy, hz)
+				H.blip_last_update_ok = coord_ok and coord_result ~= false
+				H.blip_last_coords = { x = hx, y = hy, z = hz }
 			end
 		end
 	end
