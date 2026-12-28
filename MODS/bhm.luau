@@ -3288,7 +3288,8 @@ local function zone_helicopter_task(Z: any, H: any): boolean
 	-- continuous racetrack/orbit without relying on GTA V's coordinate-circle mission mode.
 	local ok, err = pcall(vise.native.call,
 		SLOW.N_TASK_HELI_MISSION[1], SLOW.N_TASK_HELI_MISSION[2],
-		H.pilot, H.vehicle, string.rep("\\0", 16), string.rep("\\0", 16), tx, ty, tz, 4,
+		local null_handle = string.rep(string.char(0), 16)
+		H.pilot, H.vehicle, null_handle, null_handle, tx, ty, tz, 4,
 		CFG.zone_helicopter_speed or 38.0, 30.0, -1.0,
 		120, 35.0, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 	if not ok then
