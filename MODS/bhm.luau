@@ -43,7 +43,6 @@ local CFG = {
 	zone_officer_unlock_refresh = 0.50, -- seconds between incremental nearby-door scan batches (only when enabled)
 	zone_officer_unlock_batch = 4, -- maximum door records examined per game tick (keeps scans frame-safe)
 	zone_player_engage = true, -- engage wanted players inside this active red zone
-	panic_despawn_distance = 100.0, -- release evacuated civilians once they are this far from the player (metres)
 	-- notice shown when time runs out while you are outside the bank
 	cctv_notice = true,            -- false = no notice
 	cctv_notice_title = "Security",
@@ -347,10 +346,7 @@ local N = {
 	GET_PED_RELATIONSHIP_GROUP_HASH = { "0x9D26A0FB82422FB7", "h->u32" },
 	IS_PED_ARMED = { "0xF5C1568E3496F097", "h,i32->b" },
 	TASK_FLEE_COORD = { "TASK::TASK_FLEE_COORD", "h,v3,i32,i32->" },
-	SET_PED_AS_NO_LONGER_NEEDED = { "PED::SET_PED_AS_NO_LONGER_NEEDED", "h->" },
-	TASK_COWER = { "0x716F71EAC14E0161", "h,i32,h,i32->" },
 	TASK_GUARD_CURRENT_POSITION = { "0x8D1C034BB5A75B85", "h,f32,f32,b->" },
-	SET_PED_ALERTNESS = { "0xDBA71115ED9941A6", "h,i32->" },
 	TASK_GO_STRAIGHT_TO_COORD = { "0xD76B57B44F1E6F8B", "h,f32,f32,f32,f32,i32,f32,f32->" },
 	NEAREST_SITE = { "0x9CC1940246AC4957", "v3,f32,b,b->u32" },
 	RESET_SITE = { "0xEF59D745E01C1081", "u32->" },
@@ -2554,34 +2550,18 @@ local function in_bank_interior(vi: number, v, x: number, y: number, z: number):
 	return INB.inside
 end
 
--- Snapshot the live ped pool once when the native bank alarm actually fires.
--- Civilians receive flee/cower tasks in small batches; bank security stays native.
+-- Snapshot the live ped pool once when the native bank alarm actually fires. Filter
+-- to this bank interior, then issue flee-from-alarm tasks in small tick batches.
 SLOW.panic_started = SLOW.panic_started or {}
 SLOW.panic_queue = SLOW.panic_queue or {}
-SLOW.panic_queue_head = SLOW.panic_queue_head or 1
 SLOW.panic_total = SLOW.panic_total or 0
-local function queue_panic(item)
-	table.insert(SLOW.panic_queue, item)
-end
 SLOW.panic_arrivals = SLOW.panic_arrivals or {}
 SLOW.panic_civilians = SLOW.panic_civilians or {}
-SLOW.panic_fleeing = SLOW.panic_fleeing or {}
 SLOW.panic_pending = SLOW.panic_pending or {}
-SLOW.panic_contained = SLOW.panic_contained or {}
 SLOW.panic_sweep_t = SLOW.panic_sweep_t or 0.0
--- GTA VI ped models use 64-bit MM3-64 keys, not JOAAT32 hashes.
--- Values are MurmurHash3_x64_128 low64(name, seed=0), lowercase names.
-local BANK_SECURITY_MODELS = {
-	"0x19C1DCF503E4D576", -- s_f_x_aa_securityguardbank_00
-	"0x7A0560E1931C1ECE", -- s_m_x_aa_securityguardbank_00
-	"0x8FFBBFD05DAAE6CD", -- securityguardbank
-	"0x5CD6207BE53216C3", -- s_m_m_security_01
-	"0x7B7E7845BDA659C3", -- s_m_y_security_01
-	"0x7CF36B0543804535", -- s_m_m_highsec_01
-	"0x1EDEA14840CE7661", -- s_m_m_highsec_02
-	"0x75734C36FDA8B3D8", -- s_m_m_armoured_01
-	"0xD6E2FB1C008C75D7", -- s_m_m_armoured_02
-}
+-- The ped-list model name for bank security is "securityguardbank".
+-- Resolve it through VISE's JOAAT helper so the model check is exact.
+local BANK_SECURITY_MODEL = j32("securityguardbank")
 local function is_bhm_response_officer(ped): boolean
 	for _, Z in pairs(SLOW.heist.zones or {}) do
 		for _, officer in ipairs(Z.cops or {}) do
@@ -2593,39 +2573,24 @@ end
 
 -- Bank police model whitelist; BHM-spawned response officers are separately tracked.
 local BANK_COP_MODELS = {
-	"0x7C95F9DBF708E16F", -- s_m_y_cop_01
-	"0x11A40EB61C45B645", -- s_f_y_cop_01
-	"0x993CAB9CC73F3743", -- s_m_y_cop_02
-	"0xAB963A4AC508F173", -- s_m_y_hwaycop_01
-	"0x60793D4023042185", -- s_m_y_sheriff_01
-	"0x11BA88D81E87247E", -- s_f_y_sheriff_01
-	"0xF2FE7ADC88529D26", -- s_m_y_ranger_01
-	"0x17E21731D0DD3F4B", -- s_m_y_swat_01
-	"0xC991712C93ACF02B", -- s_m_y_cop_traffic_01
-	"0xB1A8EE377AEDB639", -- police
+	j32("s_m_y_cop_01"),
+	j32("s_f_y_cop_01"),
+	j32("s_m_y_cop_02"),
+	j32("s_m_y_hwaycop_01"),
+	j32("s_m_y_sheriff_01"),
+	j32("s_f_y_sheriff_01"),
+	j32("s_m_y_ranger_01"),
+	j32("s_m_y_swat_01"),
+	j32("s_m_y_cop_traffic_01"),
+	j32("police"),
 }
--- GET_ENTITY_MODEL returns the full 64-bit model key as a hex string.
--- Compare all 64 bits; a 32-bit JOAAT comparison silently misses GTA VI peds.
-local function model_hash_matches(model: any, expected: any): boolean
-	if type(model) ~= "string" or type(expected) ~= "string" then return false end
-	local actual_hex = string.upper(model):gsub("^0X", "")
-	local expected_hex = string.upper(expected):gsub("^0X", "")
-	return #actual_hex == 16 and #expected_hex == 16
-		and string.match(actual_hex, "^[0-9A-F]+$") ~= nil
-		and actual_hex == expected_hex
-end
-local function is_bank_security_ped(ped): boolean
-	local model = nat(N.GET_ENTITY_MODEL, ped)
-	for _, security_model in ipairs(BANK_SECURITY_MODELS) do
-		if model_hash_matches(model, security_model) then return true end
-	end
-	return false
-end
 local function is_bank_authorized_ped(ped): boolean
-	if is_bhm_response_officer(ped) or is_bank_security_ped(ped) then return true end
+	if is_bhm_response_officer(ped) then return true end
 	local model = nat(N.GET_ENTITY_MODEL, ped)
+	if type(model) ~= "number" then return false end
+	if model == BANK_SECURITY_MODEL then return true end
 	for _, cop_model in ipairs(BANK_COP_MODELS) do
-		if model_hash_matches(model, cop_model) then return true end
+		if model == cop_model then return true end
 	end
 	return false
 end
@@ -2646,7 +2611,7 @@ local function npc_in_bank_interior(vi: number, v, x: number, y: number, z: numb
 	return dist(x, y, z, v.door.x, v.door.y, v.door.z) <= 20.0
 end
 
-function SLOW.panic_bank_npcs(vi: number, v, contained: boolean?, random_split: boolean?): ()
+function SLOW.panic_bank_npcs(vi: number, v): ()
 	if SLOW.panic_started[vi] then return end
 	if not WORLD_HELPERS or type(WORLD_HELPERS.get_all_peds) ~= "function" then
 		log_("bank panic: VISE world_helpers unavailable; install VISE 1.2.0 or newer")
@@ -2660,14 +2625,16 @@ function SLOW.panic_bank_npcs(vi: number, v, contained: boolean?, random_split: 
 	SLOW.panic_started[vi] = true
 	local me = player()
 	local queued = 0
+	local security_queued = 0
 	for _, npc in ipairs(peds) do
-		if npc ~= me and vise.native.handle_valid(npc) and not is_bhm_response_officer(npc)
-			and not is_bank_security_ped(npc) then -- guards keep native behaviour
+		if npc ~= me and vise.native.handle_valid(npc) and not is_bhm_response_officer(npc) then
 			local is_player = nat(N.IS_PED_A_PLAYER, npc) == true
 			if not is_player then
 				local px, py, pz = nat(N.GET_ENTITY_COORDS, npc, true)
 				if type(px) == "number" and dist(px, py, pz, v.door.x, v.door.y, v.door.z) <= 35.0
 					and npc_in_bank_interior(vi, v, px, py, pz) then
+					local model = nat(N.GET_ENTITY_MODEL, npc)
+					local is_security = type(model) == "number" and model == BANK_SECURITY_MODEL
 					local authorized = is_bank_authorized_ped(npc)
 					if authorized then
 						-- Give each authorized responder a separate defensive position.
@@ -2681,20 +2648,20 @@ function SLOW.panic_bank_npcs(vi: number, v, contained: boolean?, random_split: 
 								break
 							end
 						end
-						queue_panic({
+						table.insert(SLOW.panic_queue, {
 							ped = npc, x = v.door.x, y = v.door.y, z = v.door.z,
 							tx = tx, ty = ty, tz = tz, bank = vi,
-							police = true
+							police = true, security = is_security
 						})
+						if is_security then security_queued += 1 end
 					else
-						-- While the player remains inside the red zone, half of the
-						-- civilians panic-flee; the other half stay at their positions.
-						local hold_position = (contained == true or random_split == true) and math.random() >= 0.5
+						-- Civilians are evacuated from the bank immediately and marked
+						-- so the recurring access-control scan does not queue duplicates.
 						SLOW.panic_civilians[vi] = SLOW.panic_civilians[vi] or {}
 						SLOW.panic_civilians[vi][npc] = true
-						queue_panic({
+						table.insert(SLOW.panic_queue, {
 							ped = npc, x = v.door.x, y = v.door.y, z = v.door.z,
-							bank = vi, police = false, hold = hold_position
+							bank = vi, police = false
 						})
 					end
 					queued += 1
@@ -2703,27 +2670,7 @@ function SLOW.panic_bank_npcs(vi: number, v, contained: boolean?, random_split: 
 		end
 	end
 	SLOW.panic_total = SLOW.panic_total + queued
-	log_(string.format("bank panic: queued %d interior NPC(s); bank security guards remain under native AI; %s at bank %d (%d live peds)",
-		queued, contained == true and "50/50 civilian panic response" or "civilian evacuation", vi, #peds))
-end
-
-function SLOW.panic_evacuate_remaining(vi: number, v): ()
-	if not WORLD_HELPERS or type(WORLD_HELPERS.get_all_peds) ~= "function" then return end
-	local ok, peds = pcall(WORLD_HELPERS.get_all_peds)
-	if not ok or type(peds) ~= "table" then return end
-	SLOW.panic_civilians[vi] = SLOW.panic_civilians[vi] or {}
-	for _, npc in ipairs(peds) do
-		if npc ~= player() and vise.native.handle_valid(npc)
-			and nat(N.IS_PED_A_PLAYER, npc) ~= true and not is_bank_authorized_ped(npc) then
-			local px, py, pz = nat(N.GET_ENTITY_COORDS, npc, true)
-			if type(px) == "number" and dist(px, py, pz, v.door.x, v.door.y, v.door.z) <= 35.0
-				and npc_in_bank_interior(vi, v, px, py, pz) then
-				SLOW.panic_civilians[vi][npc] = true
-				queue_panic({ ped = npc, x = v.door.x, y = v.door.y, z = v.door.z, bank = vi, police = false, hold = false })
-			end
-		end
-	end
-	log_("bank panic: player exited red zone; all remaining civilians ordered to evacuate bank " .. tostring(vi))
+	log_(string.format("bank panic: queued %d interior NPC(s), %d securityguardbank guard(s); civilians evacuated, authorized responders retained at bank %d (%d live peds)", queued, security_queued, vi, #peds))
 end
 
 vise.on_tick(function(_dt: number)
@@ -2733,41 +2680,12 @@ vise.on_tick(function(_dt: number)
 	-- who enters the interior later is immediately sent away again.
 	if SLOW.panic_sweep_t >= 1.5 then
 		SLOW.panic_sweep_t = 0.0
-		local sweep_peds = nil
-		local active_banks = false
-		for _, active in pairs(SLOW.panic_started) do
-			if active then active_banks = true break end
-		end
-		if active_banks and WORLD_HELPERS and type(WORLD_HELPERS.get_all_peds) == "function" then
-			local scan_ok, result = pcall(WORLD_HELPERS.get_all_peds)
-			if scan_ok and type(result) == "table" then sweep_peds = result end
-		end
 		for bank_index, active in pairs(SLOW.panic_started) do
 			if active then
 				local bank = VAULTS[bank_index]
-				if bank and sweep_peds then
-					if type(sweep_peds) == "table" then
-						local live_peds = sweep_peds
-						-- Evacuated civilians are released to the game's ambient cleanup
-						-- as soon as they leave the configured distance from the player.
-						local fleeing = SLOW.panic_fleeing[bank_index] or {}
-						local player_ped = player()
-						local qx, qy, qz = nat(N.GET_ENTITY_COORDS, player_ped, true)
-						if type(qx) == "number" then
-							for fleeing_ped in pairs(fleeing) do
-								if not vise.native.handle_valid(fleeing_ped) or nat(N.ENTITY_EXISTS, fleeing_ped) ~= true then
-									fleeing[fleeing_ped] = nil
-								else
-									local fx, fy, fz = nat(N.GET_ENTITY_COORDS, fleeing_ped, true)
-									if type(fx) ~= "number" or dist(fx, fy, fz, qx, qy, qz) >= (CFG.panic_despawn_distance or 100.0) then
-										pcall(vise.native.call, N.SET_PED_AS_NO_LONGER_NEEDED[1], N.SET_PED_AS_NO_LONGER_NEEDED[2], fleeing_ped)
-										fleeing[fleeing_ped] = nil
-										log_(string.format("bank evacuation: released civilian beyond %.0fm from player", CFG.panic_despawn_distance or 100.0))
-									end
-								end
-							end
-						end
-						SLOW.panic_fleeing[bank_index] = fleeing
+				if bank and WORLD_HELPERS and type(WORLD_HELPERS.get_all_peds) == "function" then
+					local scan_ok, live_peds = pcall(WORLD_HELPERS.get_all_peds)
+					if scan_ok and type(live_peds) == "table" then
 						SLOW.panic_civilians[bank_index] = SLOW.panic_civilians[bank_index] or {}
 						local handled = SLOW.panic_civilians[bank_index]
 						-- Forget civilians once they leave the interior, allowing a fresh
@@ -2784,16 +2702,15 @@ vise.on_tick(function(_dt: number)
 						end
 						for _, ped in ipairs(live_peds) do
 							if ped ~= player() and vise.native.handle_valid(ped)
-								and nat(N.IS_PED_A_PLAYER, ped) ~= true then
+								and nat(N.IS_PED_A_PLAYER, ped) ~= true
+								and not is_bank_authorized_ped(ped) then
 								local px, py, pz = nat(N.GET_ENTITY_COORDS, ped, true)
 								if type(px) == "number" and dist(px, py, pz, bank.door.x, bank.door.y, bank.door.z) <= 35.0
-									and npc_in_bank_interior(bank_index, bank, px, py, pz) then
-									if not is_bank_authorized_ped(ped) and not handled[ped] then
-										handled[ped] = true
-										local hold_position = SLOW.panic_contained[bank_index] == true and math.random() >= 0.5
-										queue_panic({ ped = ped, x = bank.door.x, y = bank.door.y, z = bank.door.z, bank = bank_index, police = false, hold = hold_position })
-										log_("bank access control: civilian entering tripped bank; panic response queued for bank " .. tostring(bank_index))
-									end
+									and npc_in_bank_interior(bank_index, bank, px, py, pz)
+									and not handled[ped] then
+									handled[ped] = true
+									table.insert(SLOW.panic_queue, { ped = ped, x = bank.door.x, y = bank.door.y, z = bank.door.z, bank = bank_index, police = false })
+									log_("bank access control: civilian entering tripped bank; evacuation queued for bank " .. tostring(bank_index))
 								end
 							end
 						end
@@ -2804,57 +2721,30 @@ vise.on_tick(function(_dt: number)
 	end
 	local queue = SLOW.panic_queue
 	local processed = 0
-	local queue_head = SLOW.panic_queue_head or 1
-	while queue_head <= #queue and processed < 8 do
-		local item = queue[queue_head]
-		queue_head += 1
+	while #queue > 0 and processed < 8 do
+		local item = table.remove(queue, 1)
 		processed += 1
-		-- Final safety gate: native bank security models are never overridden,
-		-- even if a stale or malformed queue entry reaches this point.
-		if vise.native.handle_valid(item.ped) and nat(N.ENTITY_EXISTS, item.ped) == true
-			and not is_bank_security_ped(item.ped) then
+		if vise.native.handle_valid(item.ped) and nat(N.ENTITY_EXISTS, item.ped) == true then
 			local ok, err
 			if item.police then
-				-- BHM response officers move to individual defensive positions first.
+				-- First move each NPC to its own nearby point; a later tick converts
+				-- that individual destination into a defensive hold position.
 				ok, err = pcall(vise.native.call, N.TASK_GO_STRAIGHT_TO_COORD[1], N.TASK_GO_STRAIGHT_TO_COORD[2],
 					item.ped, item.tx, item.ty, item.tz, 1.0, 10000, -1.0, 0.25)
 				if ok then
-					table.insert(SLOW.panic_arrivals, { ped = item.ped, bank = item.bank, security = false, tx = item.tx, ty = item.ty, tz = item.tz, age = 0.0 })
+					table.insert(SLOW.panic_arrivals, { ped = item.ped, bank = item.bank, security = item.security, tx = item.tx, ty = item.ty, tz = item.tz, age = 0.0 })
 				else
 					log_("bank panic: unique defensive move failed at bank " .. tostring(item.bank) .. ": " .. tostring(err))
 				end
 			else
-				pcall(vise.native.call, N.CLEAR_TASKS[1], N.CLEAR_TASKS[2], item.ped, false, false)
-				if item.hold == true then
-					-- The 50/50 hold half must actually cower, not flee.
-					ok, err = pcall(vise.native.call, N.TASK_COWER[1], N.TASK_COWER[2], item.ped, -1, 0, 0)
-					if ok then
-						pcall(vise.native.call, "0xF043FD1068E2C789", "h,b->", item.ped, true)
-					else
-						log_("bank panic: cower task failed at bank " .. tostring(item.bank) .. ": " .. tostring(err))
-					end
-				else
-					local me = player()
-					if me then
-						-- TASK_FLEE_PED: the game's own panic-and-run task
-						ok, err = pcall(vise.native.call, "0x9202831602BAE8A5", "h,h,i32,u64->", item.ped, me, -1, "0x0000000000000000")
-						if ok then
-							pcall(vise.native.call, "0xF043FD1068E2C789", "h,b->", item.ped, true) -- SET_PED_KEEP_TASK
-							SLOW.panic_fleeing[item.bank] = SLOW.panic_fleeing[item.bank] or {}
-							SLOW.panic_fleeing[item.bank][item.ped] = true
-						else
-							log_("bank panic: flee task failed at bank " .. tostring(item.bank) .. ": " .. tostring(err))
-						end
-					end
+				ok, err = pcall(vise.native.call, N.TASK_FLEE_COORD[1], N.TASK_FLEE_COORD[2],
+					item.ped, item.x, item.y, item.z, 100, -1)
+				if not ok then
+					log_("bank panic: civilian evacuation task failed for bank " .. tostring(item.bank) .. ": " .. tostring(err))
 				end
 			end
 		end
 	end
-	if queue_head > #queue then
-		table.clear(queue)
-		queue_head = 1
-	end
-	SLOW.panic_queue_head = queue_head
 	-- Finish the movement stage independently so the guard task does not cancel
 	-- the walk to each NPC's unique destination.
 	local arrivals = SLOW.panic_arrivals
@@ -2868,13 +2758,11 @@ vise.on_tick(function(_dt: number)
 			item.age = item.age + (_dt or 0.016)
 			local px, py, pz = nat(N.GET_ENTITY_COORDS, item.ped, true)
 			if type(px) == "number" and (dist(px, py, pz, item.tx, item.ty, item.tz) <= 1.35 or item.age >= 15.0) then
-				-- Raise alertness before assigning a defensive armed-guard posture.
-				pcall(vise.native.call, N.SET_PED_ALERTNESS[1], N.SET_PED_ALERTNESS[2], item.ped, 3)
 				local ok, err = pcall(vise.native.call, N.TASK_GUARD_CURRENT_POSITION[1], N.TASK_GUARD_CURRENT_POSITION[2],
 					item.ped, 8.0, 20.0, true)
 				if ok then
-					log_(string.format("bank panic: response officer reached individual defensive position at bank %s",
-						tostring(item.bank)))
+					log_(string.format("bank panic: %s reached individual defensive position at bank %s",
+						item.security and "securityguardbank" or "native NPC", tostring(item.bank)))
 				else
 					log_("bank panic: could not set defensive hold at bank " .. tostring(item.bank) .. ": " .. tostring(err))
 				end
@@ -2883,8 +2771,8 @@ vise.on_tick(function(_dt: number)
 			end
 		end
 	end
-	if processed > 0 and queue_head > #queue and #arrivals == 0 then
-		log_(string.format("bank panic: response queue drained; %d interior NPC(s) processed", SLOW.panic_total))
+	if processed > 0 and #queue == 0 and #arrivals == 0 then
+		log_(string.format("bank panic: %d interior NPC(s) assigned individual defensive positions; no flee tasks issued", SLOW.panic_total))
 	end
 end)
 
@@ -3068,21 +2956,16 @@ local function tracked_poll(req: any): (string, any)
 	return "pending", nil
 end
 
-local function zone_release_entity(ent: any): ()
-	if not zone_entity_exists(ent) then return end
-	local handle = buffer.fromstring(ent)
-	pcall(vise.native.call, "ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED", "buf->", handle)
-end
-
 local function zone_spawn_fail(Z: any, why: string): ()
 	local P = Z.spawn_state
 	if P then
 		tracked_release(P.vehicle_req)
 		tracked_release(P.ped_req)
-		if P.driver and zone_entity_exists(P.driver) then
-			pcall(vise.native.call, N.SET_PED_AS_NO_LONGER_NEEDED[1], N.SET_PED_AS_NO_LONGER_NEEDED[2], P.driver)
+		-- If the cruiser exists but its officer could not be created, retain the
+		-- vehicle handle in the zone cap instead of spawning endless empty cars.
+		if P.vehicle and zone_entity_exists(P.vehicle) then
+			table.insert(Z.cruisers, P.vehicle)
 		end
-		if P.vehicle and zone_entity_exists(P.vehicle) then zone_release_entity(P.vehicle) end
 	end
 	Z.spawn_state = nil
 	Z.spawn_cooldown = CFG.zone_patrol_refresh or 6.0
@@ -3279,20 +3162,13 @@ local function zone_update_officers(Z: any, player_ped: any, step: number): ()
 			O.timer = (O.timer or 0.0) + math.max(0.0, step or 0.0)
 			O.patrol_timer = (O.patrol_timer or 0.0) + math.max(0.0, step or 0.0)
 			if O.phase == "driving" and O.target_x then
-				if not zone_entity_exists(O.vehicle) then
-					-- The cruiser was destroyed/removed while its officer survived.
-					O.phase, O.timer, O.patrol_timer = "patrol", 0.0, (CFG.zone_foot_patrol_refresh or 24.0)
-					pcall(vise.native.call, SLOW.N_TASK_WANDER_IN_AREA[1], SLOW.N_TASK_WANDER_IN_AREA[2],
-						O.ped, Z.x, Z.y, Z.z, math.max(20.0, (Z.r or 25.0) + 8.0), 2.0, 10.0, false)
-				else
-					local vx, vy, vz = nat(N.GET_ENTITY_COORDS, O.vehicle, true)
-					if type(vx) == "number" and dist(vx, vy, vz, O.target_x, O.target_y, O.target_z) <= (CFG.zone_arrival_radius or 18.0) then
-						local ok_leave = pcall(vise.native.call, SLOW.N_TASK_LEAVE_ANY_VEHICLE[1], SLOW.N_TASK_LEAVE_ANY_VEHICLE[2], O.ped, 0, 0)
-						if ok_leave then
-							O.phase, O.timer = "exiting", 0.0
-							log_(string.format("[bhm] cruiser reached bank-side parking node bank=%d; dismount requested (arrival <= %.1fm)",
-								Z.i, CFG.zone_arrival_radius or 7.0))
-						end
+				local vx, vy, vz = nat(N.GET_ENTITY_COORDS, O.vehicle, true)
+				if type(vx) == "number" and dist(vx, vy, vz, O.target_x, O.target_y, O.target_z) <= (CFG.zone_arrival_radius or 18.0) then
+					local ok_leave = pcall(vise.native.call, SLOW.N_TASK_LEAVE_ANY_VEHICLE[1], SLOW.N_TASK_LEAVE_ANY_VEHICLE[2], O.ped, 0, 0)
+					if ok_leave then
+						O.phase, O.timer = "exiting", 0.0
+						log_(string.format("[bhm] cruiser reached bank-side parking node bank=%d; dismount requested (arrival <= %.1fm)",
+							Z.i, CFG.zone_arrival_radius or 7.0))
 					end
 				end
 			elseif O.phase == "exiting" then
@@ -3404,18 +3280,6 @@ local function zone_spawn_cruiser(Z: any, player_ped: unknown, step: number): ()
 		if P.driver and not P.route_started then
 			P.route_retry_cooldown = math.max(0.0, (P.route_retry_cooldown or 0.0) - math.max(0.0, step or 0.0))
 			zone_start_bank_route(Z, P)
-			if P.route_started then
-				for _, O in ipairs(Z.officers or {}) do
-					if O.ped == P.driver then
-						O.vehicle = P.vehicle
-						O.target_x, O.target_y, O.target_z = P.target_x, P.target_y, P.target_z
-						O.phase, O.timer = "driving", 0.0
-						break
-					end
-				end
-				Z.spawn_state = nil
-				Z.spawn_cooldown = CFG.zone_patrol_refresh or 6.0
-			end
 			return
 		end
 	end
@@ -3460,26 +3324,6 @@ function SLOW.zone_clear(only: number?)
 			if Z.spawn_state then
 				tracked_release(Z.spawn_state.vehicle_req)
 				tracked_release(Z.spawn_state.ped_req)
-				if Z.spawn_state.driver and zone_entity_exists(Z.spawn_state.driver) then
-					pcall(vise.native.call, N.SET_PED_AS_NO_LONGER_NEEDED[1], N.SET_PED_AS_NO_LONGER_NEEDED[2], Z.spawn_state.driver)
-				end
-				if Z.spawn_state.vehicle then zone_release_entity(Z.spawn_state.vehicle) end
-			end
-			local released_peds = {}
-			for _, O in ipairs(Z.officers or {}) do
-				if O.ped and not released_peds[O.ped] and zone_entity_exists(O.ped) then
-					released_peds[O.ped] = true
-					pcall(vise.native.call, N.SET_PED_AS_NO_LONGER_NEEDED[1], N.SET_PED_AS_NO_LONGER_NEEDED[2], O.ped)
-				end
-			end
-			for _, cop in ipairs(Z.cops or {}) do
-				if cop and not released_peds[cop] and zone_entity_exists(cop) then
-					released_peds[cop] = true
-					pcall(vise.native.call, N.SET_PED_AS_NO_LONGER_NEEDED[1], N.SET_PED_AS_NO_LONGER_NEEDED[2], cop)
-				end
-			end
-			for _, vehicle in ipairs(Z.cruisers or {}) do
-				if vehicle then zone_release_entity(vehicle) end
 			end
 			for _, id in ipairs(Z.blips) do
 				local b = buffer.create(4)
@@ -3587,7 +3431,6 @@ function SLOW.zone_make(i: number)
 	Z.spawn_cooldown = 0.0
 	SLOW.heist.zones[i] = Z
 	if SLOW.save_heat then SLOW.save_heat() end
-	return Z
 end
 
 if UI then
@@ -4967,7 +4810,6 @@ vise.on_tick(function(dt: number)
 			local v = VAULTS[i]
 			if w == 0 and (not v or SLOW.to(v, "leave", x, y, z) > CFG.leave_radius * 2) then
 				T.rung[i], T.seen[i] = nil, nil
-				SLOW.panic_started[i], SLOW.panic_pending[i], SLOW.panic_contained[i] = nil, nil, nil
 				if T.focus == i then T.focus = nil end
 			elseif S.alarm_off[i] then
 				S.alarm_off[i] = nil -- an alarm that has gone off cannot be cut again
@@ -4979,7 +4821,6 @@ vise.on_tick(function(dt: number)
 			T.timers[bvi], T.focus, T.seen[bvi] = CFG.heist_seconds, bvi, true
 			SLOW.panic_started[bvi] = nil
 			SLOW.panic_pending[bvi] = nil
-			SLOW.panic_contained[bvi] = nil
 		end
 
 		local function ring(i: number, quiet: boolean?, from_zone: boolean?)
@@ -5017,12 +4858,11 @@ vise.on_tick(function(dt: number)
 				T.timers[i] = nil
 				local outside = not SLOW.in_bank(v, x, y, z)
 				if outside then
-					local zone = SLOW.zone_make(i)
-					-- Defer the civilian snapshot until the native alarm is confirmed
-					-- and the player leaves the red-zone radius. With red zones disabled,
-					-- there is no radius gate, so the delayed alarm handler snapshots now.
-					SLOW.panic_pending[i] = zone ~= nil
-					SLOW.panic_contained[i] = false
+					SLOW.zone_make(i)
+					-- Evacuation is pending only after the heist timer expires outside
+					-- the bank. It is released later, only after the player leaves
+					-- the actual red-zone radius.
+					if SLOW.heist.zones[i] then SLOW.panic_pending[i] = true end
 					SLOW.cctv_notice()
 				end
 				ring(i)
@@ -5066,55 +4906,28 @@ vise.on_tick(function(dt: number)
 							local site = nat(N.NEAREST_SITE, zv.door.x, zv.door.y, zv.door.z, 60.0, false, false)
 							if type(site) == "number" and site ~= 0 then
 								nat(SLOW.N_TRIGGER_ALARM, site)
-								-- Snapshot the player's actual bank-interior position when the
-								-- early alarm trips. Inside = 50/50 flee/cower; outside = all flee.
-								-- Alarm activation itself never grants wanted level.
-								local bank = VAULTS[Z.i]
-								if bank then
-									local player_inside_bank = SLOW.in_bank(bank, x, y, z)
-									-- Timer-expiry zones defer the civilian snapshot until red-zone exit.
-									if not SLOW.panic_pending[Z.i] then
-										SLOW.panic_contained[Z.i] = player_inside_bank
-										SLOW.panic_bank_npcs(Z.i, bank, player_inside_bank, false)
-									end
-									if player_inside_bank then
-										log_(string.format("bank NPC response: early alarm inside bank; 50%% civilian flee/cower split at bank %d", Z.i))
-									else
-										log_(string.format("bank NPC response: early alarm outside bank; all civilians evacuate at bank %d", Z.i))
-									end
-								end
+								-- Do not evacuate or reposition bank NPCs on alarm activation.
+								-- NPC response waits for timer expiry + player outside red zone.
+								-- Alarm activation alone must NOT request wanted-level police response.
+								-- The existing red-zone entry check below is the sole trigger.
 								log_("[bhm] native bank alarm activated; wanted response deferred until red-zone entry")
 								Z.site_alarm_triggered = true
 							end
 						end
 					end
 				end
-				-- 2D radius only so approaching from >15m above/below still triggers.
-				-- A pending timer-expiry evacuation must not run merely because the
-				-- player enters the bank/red-zone area: wait for the native bank alarm
-				-- to be confirmed AND for the player to leave this red-zone radius.
+				-- 2D radius only so approaching from >15m above/below still triggers
 				local within = math.sqrt((x - Z.x) ^ 2 + (y - Z.y) ^ 2) <= Z.r
-				if SLOW.panic_pending[Z.i] and Z.site_alarm_triggered and not within then
-					local bank = VAULTS[Z.i]
-					if bank then
-						SLOW.panic_pending[Z.i] = nil
-						-- The alarm has already fired and the player has left the
-						-- red zone. Classify their actual bank-interior position.
-						local player_inside_bank = SLOW.in_bank(bank, x, y, z)
-						SLOW.panic_contained[Z.i] = player_inside_bank
-						SLOW.panic_bank_npcs(Z.i, bank, player_inside_bank, false)
-						if player_inside_bank then
-							log_(string.format("bank NPC response: confirmed alarm; timer expired with player inside bank; 50%% civilian flee/cower split at bank %d", Z.i))
-						else
-							log_(string.format("bank NPC response: confirmed alarm; timer expired outside bank; all civilians evacuate at bank %d", Z.i))
+				if not within then
+					Z.armed = true -- someone already inside the circle at zero has to leave it first
+					if SLOW.panic_pending[Z.i] then
+						local bank = VAULTS[Z.i]
+						if bank then
+							SLOW.panic_pending[Z.i] = nil
+							SLOW.panic_bank_npcs(Z.i, bank)
+							log_(string.format("bank NPC response: timer expired and player exited red zone; evacuation/defensive hold started at bank %d", Z.i))
 						end
 					end
-				end
-				if not within then
-					-- Do not overwrite the alarm-time civilian decision when the
-					-- player later leaves the red zone; cowering civilians stay put.
-					SLOW.panic_contained[Z.i] = false
-					Z.armed = true -- someone already inside the circle at zero has to leave it first
 				elseif Z.armed then
 					Z.armed = false
 					-- first entry or re-entry with wanted level below target raises wanted level
@@ -5137,20 +4950,10 @@ vise.on_tick(function(dt: number)
 				if type(site) == "number" and site ~= 0 then
 					T.fires[i] = nil
 					nat(SLOW.N_TRIGGER_ALARM, site)
-					local Z = T.zones[i]
-					if Z then Z.site_alarm_triggered = true end
-					-- Timer expiry inside the bank has no red-zone pending gate;
-					-- apply the 50:50 civilian response when its delayed alarm fires.
-					-- Outside timer-expiry cases remain pending until red-zone exit.
-					if not SLOW.panic_pending[i] and not SLOW.panic_started[i] then
-						local bank = VAULTS[i]
-						if bank then
-							local player_inside_bank = SLOW.in_bank(bank, x, y, z)
-							SLOW.panic_contained[i] = player_inside_bank
-							SLOW.panic_bank_npcs(i, bank, player_inside_bank, false)
-						end
-					end
-					log_(string.format("bank alarm: triggered site 0x%08X; wanted response deferred until red-zone entry", site))
+					-- Native alarm activation alone does not start NPC evacuation.
+						-- Native alarm is independent of wanted response. The existing
+						-- red-zone entry check is the only place that raises wanted level.
+						log_(string.format("bank alarm: triggered site 0x%08X; wanted response deferred until red-zone entry", site))
 				else
 					T.fires[i] = 0.5 -- retry until bank interior streams in
 				end
@@ -5341,27 +5144,6 @@ function SLOW.clear_heat()
 	pcall(snd_alarm_stop)
 	pcall(snd_hack_stop)
 	pcall(snd_stop)
-	-- Cancel only peds/tasks tracked by the previous BHM panic state.
-	local panic_seen = {}
-	local function clear_panic_ped(ped)
-		if ped and not panic_seen[ped] and vise.native.handle_valid(ped) and nat(N.ENTITY_EXISTS, ped) == true then
-			panic_seen[ped] = true
-			pcall(vise.native.call, N.CLEAR_TASKS[1], N.CLEAR_TASKS[2], ped, false, false)
-		end
-	end
-	for _, item in ipairs(SLOW.panic_queue or {}) do clear_panic_ped(item.ped) end
-	for _, item in ipairs(SLOW.panic_arrivals or {}) do clear_panic_ped(item.ped) end
-	for _, by_bank in pairs(SLOW.panic_civilians or {}) do for ped in pairs(by_bank) do clear_panic_ped(ped) end end
-	for _, by_bank in pairs(SLOW.panic_fleeing or {}) do for ped in pairs(by_bank) do clear_panic_ped(ped) end end
-	table.clear(SLOW.panic_started)
-	table.clear(SLOW.panic_queue)
-	SLOW.panic_queue_head = 1
-	table.clear(SLOW.panic_arrivals)
-	table.clear(SLOW.panic_civilians)
-	table.clear(SLOW.panic_fleeing)
-	table.clear(SLOW.panic_pending)
-	table.clear(SLOW.panic_contained)
-	SLOW.panic_total = 0
 	local T = SLOW.heist
 	for _, t in { T.timers, T.fires, T.seen, T.rung, S.robbed, S.alarm_off, S.footage_off, S.vault_progress } do table.clear(t) end
 	T.vi, T.focus = nil, nil
