@@ -2634,7 +2634,9 @@ local function evac_scan_seed(bank_index: number, v: any, x: number, y: number, 
 	-- GTA VI entity handles are 16-byte scrGuids. GET_PED_NEARBY_PEDS writes
 	-- a capacity-prefixed array into this aligned VISE buffer.
 	local max_peds = math.min(64, math.max(1, CFG.civilian_evacuation_max_peds or 64))
-	local nearby = buffer.create(16 + max_peds * 16)
+	-- The first i32 is the array capacity; returned 16-byte VISE handles
+	-- begin immediately after that 4-byte header (not at a padded 16-byte offset).
+	local nearby = buffer.create(4 + max_peds * 16)
 	buffer.writei32(nearby, 0, max_peds)
 	local ok_nearby, count = pcall(
 		vise.native.call,
@@ -2645,7 +2647,7 @@ local function evac_scan_seed(bank_index: number, v: any, x: number, y: number, 
 	if not ok_nearby or type(count) ~= "number" then return end
 	count = math.min(max_peds, math.max(0, math.floor(count)))
 	for index = 0, count - 1 do
-		local ped = buffer.readstring(nearby, 16 + index * 16, 16)
+		local ped = buffer.readstring(nearby, 4 + index * 16, 16)
 		if vise.native.handle_valid(ped) then
 			evac_add_candidate(bank_index, v, ped)
 		end
