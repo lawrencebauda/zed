@@ -2552,14 +2552,16 @@ end
 
 -- Snapshot the live ped pool once when the native bank alarm actually fires. Filter
 -- to this bank interior, then issue flee-from-alarm tasks in small tick batches.
-SLOW.panic_started = SLOW.panic_started or {}
-SLOW.panic_queue = SLOW.panic_queue or {}
-SLOW.panic_queue_head = SLOW.panic_queue_head or 1
-SLOW.panic_total = SLOW.panic_total or 0
-SLOW.panic_arrivals = SLOW.panic_arrivals or {}
-SLOW.panic_civilians = SLOW.panic_civilians or {}
-SLOW.panic_pending = SLOW.panic_pending or {}
-SLOW.panic_sweep_t = SLOW.panic_sweep_t or 0.0
+-- Reinitialize transient response state on script load. Saved red-zone visuals
+-- must never inherit a live civilian-evacuation sweep from an earlier session.
+SLOW.panic_started = {}
+SLOW.panic_queue = {}
+SLOW.panic_queue_head = 1
+SLOW.panic_total = 0
+SLOW.panic_arrivals = {}
+SLOW.panic_civilians = {}
+SLOW.panic_pending = {}
+SLOW.panic_sweep_t = 0.0
 -- GTA VI ped model reference hashes are 32-bit JOAAT values. GET_ENTITY_MODEL
 -- is declared as u64 by VISE, so normalize its hexadecimal result to the low
 -- 32 bits before comparing. This also handles zero/sign-extended native returns.
@@ -2727,7 +2729,9 @@ vise.on_tick(function(_dt: number)
 	if SLOW.panic_sweep_t >= 1.5 then
 		SLOW.panic_sweep_t = 0.0
 		for bank_index, active in pairs(SLOW.panic_started) do
-			if active then
+			-- Never run the recurring evacuation/access-control sweep unless this
+			-- script instance has observed the bank's native alarm actually firing.
+			if active and SLOW.heist.native_alarm_fired[bank_index] == true then
 				local bank = VAULTS[bank_index]
 				if bank and WORLD_HELPERS and type(WORLD_HELPERS.get_all_peds) == "function" then
 					local scan_ok, live_peds = pcall(WORLD_HELPERS.get_all_peds)
@@ -2868,7 +2872,7 @@ function SLOW.in_bank(v, x: number, y: number, z: number): boolean
 end
 
 -- countdown, bottom right. seen: countdown started. rung: the alarm has gone off (cannot be cut again)
-SLOW.heist = { zones = {} :: { [number]: any }, timers = {} :: { [number]: number }, fires = {} :: { [number]: number }, vi = nil :: number?, left = 0.0, seen = {} :: { [number]: boolean }, rung = {} :: { [number]: boolean },
+SLOW.heist = { zones = {} :: { [number]: any }, timers = {} :: { [number]: number }, fires = {} :: { [number]: number }, native_alarm_fired = {} :: { [number]: boolean }, vi = nil :: number?, left = 0.0, seen = {} :: { [number]: boolean }, rung = {} :: { [number]: boolean },
 	focus = nil :: number?, fire = nil :: number?, t = 0.0, w = 0, pin = 0.0, veil = 0.0 }
 SLOW.N_TRIGGER_ALARM = { "0x458EBEB961382E0A", "u32->" }
 SLOW.N_LAST_SEEN = { "0xF851225DB2846A9D", "i32,v3->" }
@@ -4913,6 +4917,7 @@ vise.on_tick(function(dt: number)
 			T.timers[bvi], T.focus, T.seen[bvi] = CFG.heist_seconds, bvi, true
 			SLOW.panic_started[bvi] = nil
 			SLOW.panic_pending[bvi] = nil
+			T.native_alarm_fired[bvi] = nil
 		end
 
 		local function ring(i: number, quiet: boolean?, from_zone: boolean?)
@@ -4996,10 +5001,12 @@ vise.on_tick(function(dt: number)
 				-- 2D radius only so approaching from >15m above/below still triggers
 				local within = math.sqrt((x - Z.x) ^ 2 + (y - Z.y) ^ 2) <= Z.r
 				if not within then
-					Z.armed = true -- someone already inside the circle at zero has to leave it first
-				elseif Z.armed then
+					Z.armed = true
+				elseif Z.armed and T.native_alarm_fired[Z.i] == true then
 					Z.armed = false
-					-- first entry or re-entry with wanted level below target raises wanted level
+					-- Proximity to a red-zone marker is not an alarm. Do not raise
+					-- wanted level (which makes ambient peds flee) until the native
+					-- bank alarm has actually fired.
 					if not Z.triggered or (SLOW.fixed("zone_repeat") and w < CFG.wanted_on_alarm) then
 						Z.triggered = true
 						nat(N.SET_WANTED, ped, math.max(w, CFG.wanted_on_alarm))
@@ -5022,6 +5029,13 @@ vise.on_tick(function(dt: number)
 				if type(site) == "number" and site ~= 0 then
 					T.fires[i] = nil
 					nat(SLOW.N_TRIGGER_ALARM, site)
+					T.native_alarm_fired[i] = true
+					-- If the player is already standing inside the red zone, release
+					-- its wanted-level response now, not on a future leave/re-enter.
+					local fired_zone = T.zones[i]
+					if fired_zone and math.sqrt((x - fired_zone.x) ^ 2 + (y - fired_zone.y) ^ 2) <= fired_zone.r then
+						fired_zone.armed = true
+					end
 					if SLOW.panic_pending[i] then
 						local bank = VAULTS[i]
 						if bank then
@@ -5222,7 +5236,13 @@ function SLOW.clear_heat()
 	pcall(snd_hack_stop)
 	pcall(snd_stop)
 	local T = SLOW.heist
-	for _, t in { T.timers, T.fires, T.seen, T.rung, S.robbed, S.alarm_off, S.footage_off, S.vault_progress } do table.clear(t) end
+	for _, t in { T.timers, T.fires, T.native_alarm_fired, T.seen, T.rung, S.robbed, S.alarm_off, S.footage_off, S.vault_progress } do table.clear(t) end
+	table.clear(SLOW.panic_started)
+	table.clear(SLOW.panic_pending)
+	table.clear(SLOW.panic_queue)
+	table.clear(SLOW.panic_arrivals)
+	table.clear(SLOW.panic_civilians)
+	SLOW.panic_queue_head, SLOW.panic_total = 1, 0
 	T.vi, T.focus = nil, nil
 	table.clear(SLOW.cooldown)
 	pcall(vise.storage.set, "cooldown", SLOW.cooldown)
