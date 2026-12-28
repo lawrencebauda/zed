@@ -4943,6 +4943,7 @@ vise.on_tick(function(dt: number)
 								local bank = VAULTS[Z.i]
 								if bank then
 									local player_inside_bank = SLOW.in_bank(bank, x, y, z)
+									SLOW.panic_contained[Z.i] = player_inside_bank
 									SLOW.panic_bank_npcs(Z.i, bank, player_inside_bank, false)
 									if player_inside_bank then
 										log_(string.format("bank NPC response: early alarm inside bank; 50%% civilian flee/cower split at bank %d", Z.i))
