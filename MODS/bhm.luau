@@ -2,7 +2,7 @@
 -- Copyright (c) 2026 the Bank Heist Mod authors. MIT License (see LICENSE). Needs VISE 1.2.0; the vault alarm hook is bhm-alarm-guard.asi.
 
 local RELEASE = true
-local MOD_VERSION = "1.0.22"
+local MOD_VERSION = "1.0.23"
 
 local CFG = {
 	dev_keys = false, -- Ctrl+Numpad set-up keys and Ctrl+arrow drill nudges (for mapping)
@@ -2637,6 +2637,28 @@ local function npc_in_bank_interior(vi: number, v, x: number, y: number, z: numb
 	return dist(x, y, z, v.door.x, v.door.y, v.door.z) <= 20.0
 end
 
+-- Give every civilian a slightly different perceived threat origin. TASK_FLEE_COORD
+-- makes the game choose the actual escape path/animation; varying this origin and
+-- flee distance prevents the whole crowd from following one identical vector.
+local function make_civilian_flee_task(ped, bank_index: number, bank)
+	local px, py, pz = nat(N.GET_ENTITY_COORDS, ped, true)
+	if type(px) ~= "number" then
+		px, py, pz = bank.door.x, bank.door.y, bank.door.z
+	end
+	local angle = math.random() * math.pi * 2
+	local radius = 3.0 + math.random() * 10.0
+	-- Scatter the alarm source around the bank rather than giving every ped
+	-- the exact same door coordinate.
+	local threat_x = bank.door.x + math.cos(angle) * radius
+	local threat_y = bank.door.y + math.sin(angle) * radius
+	local threat_z = bank.door.z + (math.random() - 0.5) * 1.5
+	return {
+		ped = ped, x = threat_x, y = threat_y, z = threat_z,
+		bank = bank_index, police = false,
+		flee_distance = math.random(55, 125),
+	}
+end
+
 function SLOW.panic_bank_npcs(vi: number, v): ()
 	if SLOW.panic_started[vi] then return end
 	if not WORLD_HELPERS or type(WORLD_HELPERS.get_all_peds) ~= "function" then
@@ -2686,10 +2708,7 @@ function SLOW.panic_bank_npcs(vi: number, v): ()
 						-- so the recurring access-control scan does not queue duplicates.
 						SLOW.panic_civilians[vi] = SLOW.panic_civilians[vi] or {}
 						SLOW.panic_civilians[vi][npc] = true
-						table.insert(SLOW.panic_queue, {
-							ped = npc, x = v.door.x, y = v.door.y, z = v.door.z,
-							bank = vi, police = false
-						})
+						table.insert(SLOW.panic_queue, make_civilian_flee_task(npc, vi, v))
 					end
 					queued += 1
 				end
@@ -2736,7 +2755,7 @@ vise.on_tick(function(_dt: number)
 									and npc_in_bank_interior(bank_index, bank, px, py, pz)
 									and not handled[ped] then
 									handled[ped] = true
-									table.insert(SLOW.panic_queue, { ped = ped, x = bank.door.x, y = bank.door.y, z = bank.door.z, bank = bank_index, police = false })
+									table.insert(SLOW.panic_queue, make_civilian_flee_task(ped, bank_index, bank))
 									log_("bank access control: civilian entering tripped bank; evacuation queued for bank " .. tostring(bank_index))
 								end
 							end
@@ -2767,8 +2786,10 @@ vise.on_tick(function(_dt: number)
 					log_("bank panic: unique defensive move failed at bank " .. tostring(item.bank) .. ": " .. tostring(err))
 				end
 			else
+				-- Native flee AI supplies individual panic movement/animations (including
+				-- occasional stumbles); the per-ped threat point and distance vary.
 				ok, err = pcall(vise.native.call, N.TASK_FLEE_COORD[1], N.TASK_FLEE_COORD[2],
-					item.ped, item.x, item.y, item.z, 100, -1)
+					item.ped, item.x, item.y, item.z, item.flee_distance or math.random(55, 125), -1)
 				if not ok then log_("bank panic: civilian evacuation task failed for bank " .. tostring(item.bank) .. ": " .. tostring(err)) end
 			end
 		end
