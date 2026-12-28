@@ -4927,7 +4927,10 @@ vise.on_tick(function(dt: number)
 			end
 			local other = from_zone and SLOW.fixed("no_interference") and next(T.timers) ~= nil and not T.timers[i]
 			T.timers[i], T.rung[i] = nil, true
-			if not other then
+			-- Red-zone entry is a wanted-level/police-response event only. It must
+			-- never schedule the bank's native site alarm: that alarm is reserved
+			-- for the heist timer expiry path, which then releases NPC evacuation.
+			if not from_zone and not other then
 				T.focus = i
 				T.fires[i] = 1.2 -- wait for the alarm blocker to switch off
 			end
