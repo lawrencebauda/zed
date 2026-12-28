@@ -2,7 +2,7 @@
 -- Copyright (c) 2026 the Bank Heist Mod authors. MIT License (see LICENSE). Needs VISE 1.2.0; the vault alarm hook is bhm-alarm-guard.asi.
 
 local RELEASE = true
-local MOD_VERSION = "1.0.19"
+local MOD_VERSION = "1.0.20"
 
 local CFG = {
 	dev_keys = false, -- Ctrl+Numpad set-up keys and Ctrl+arrow drill nudges (for mapping)
@@ -2559,9 +2559,23 @@ SLOW.panic_arrivals = SLOW.panic_arrivals or {}
 SLOW.panic_civilians = SLOW.panic_civilians or {}
 SLOW.panic_pending = SLOW.panic_pending or {}
 SLOW.panic_sweep_t = SLOW.panic_sweep_t or 0.0
--- The ped-list model name for bank security is "securityguardbank".
--- Resolve it through VISE's JOAAT helper so the model check is exact.
-local BANK_SECURITY_MODEL = j32("securityguardbank")
+-- Bank security guard ped models (future reference):
+-- s_f_x_aa_securityguardbank_00
+-- s_m_x_aa_securityguardbank_00
+-- Both models are explicitly exempt from civilian evacuation and treated as
+-- authorized bank defenders by the alarm response.
+local BANK_SECURITY_MODELS = {
+	j32("s_f_x_aa_securityguardbank_00"),
+	j32("s_m_x_aa_securityguardbank_00"),
+}
+local function is_bank_security_ped(ped): boolean
+	local model = nat(N.GET_ENTITY_MODEL, ped)
+	if type(model) ~= "number" then return false end
+	for _, security_model in ipairs(BANK_SECURITY_MODELS) do
+		if model == security_model then return true end
+	end
+	return false
+end
 local function is_bhm_response_officer(ped): boolean
 	for _, Z in pairs(SLOW.heist.zones or {}) do
 		for _, officer in ipairs(Z.cops or {}) do
@@ -2586,9 +2600,9 @@ local BANK_COP_MODELS = {
 }
 local function is_bank_authorized_ped(ped): boolean
 	if is_bhm_response_officer(ped) then return true end
+	if is_bank_security_ped(ped) then return true end
 	local model = nat(N.GET_ENTITY_MODEL, ped)
 	if type(model) ~= "number" then return false end
-	if model == BANK_SECURITY_MODEL then return true end
 	for _, cop_model in ipairs(BANK_COP_MODELS) do
 		if model == cop_model then return true end
 	end
@@ -2633,8 +2647,9 @@ function SLOW.panic_bank_npcs(vi: number, v): ()
 				local px, py, pz = nat(N.GET_ENTITY_COORDS, npc, true)
 				if type(px) == "number" and dist(px, py, pz, v.door.x, v.door.y, v.door.z) <= 35.0
 					and npc_in_bank_interior(vi, v, px, py, pz) then
-					local model = nat(N.GET_ENTITY_MODEL, npc)
-					local is_security = type(model) == "number" and model == BANK_SECURITY_MODEL
+					-- Both named bank-security models are authorized defenders,
+					-- never civilians; they must not enter the evacuation queue.
+					local is_security = is_bank_security_ped(npc)
 					local authorized = is_bank_authorized_ped(npc)
 					if authorized then
 						-- Give each authorized responder a separate defensive position.
@@ -3011,7 +3026,12 @@ local function zone_find_bank_road_node(Z: any, slot: number): (number?, number?
 				end
 				-- Do not allow two cruisers to receive the same (or nearby) node.
 				if nearest_other >= separation_min and d <= target_radius + 90.0 then
-					local score = delta * 24.0 + math.abs(d - target_radius) * 1.5
+					-- Prefer the road node closest to the bank (shortest final approach).
+				-- TASK_VEHICLE_DRIVE_TO_COORD then lets GTA's road graph calculate
+				-- the shortest drivable route from the cruiser to this endpoint.
+				-- Angular preference is only a small tie-breaker; node separation
+				-- still prevents multiple cruisers sharing the same parking point.
+				local score = d + delta * 0.15
 					if score < best_score then
 						best_x, best_y, best_z = x, y, z
 						best_h, best_score, best_separation = buffer.readf32(heading, 0), score, nearest_other
