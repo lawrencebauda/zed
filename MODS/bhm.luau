@@ -3443,14 +3443,13 @@ local function zone_helicopter_task(Z: any, H: any, player_ped: any, wanted: num
 	local null_handle = string.rep(string.char(0), 16)
 	local target_vehicle, target_ped = null_handle, pursuing and player_ped or null_handle
 	local tx, ty, tz = 0.0, 0.0, 0.0
-	local mission_type, speed, radius, heading, max_height, min_height, slow_down, behavior_flags
+	local mission_type, speed, radius, heading, max_height, slow_down, behavior_flags
 	if pursuing then
 		mission_type = 7 -- follow target ped continuously
 		speed = CFG.zone_helicopter_pursuit_speed or 42.0
 		radius = CFG.zone_helicopter_pursuit_radius or 32.0
 		heading = -1.0
 		max_height = CFG.zone_helicopter_pursuit_max_height or 85
-		min_height = CFG.zone_helicopter_pursuit_min_height or 35
 		slow_down, behavior_flags = -1.0, 0
 	else
 		local range_multiplier = math.max(0.1, tonumber(CFG.zone_helicopter_range_multiplier) or 1.0)
@@ -3459,16 +3458,14 @@ local function zone_helicopter_task(Z: any, H: any, player_ped: any, wanted: num
 		tx, ty, tz = Z.x, Z.y, Z.z + altitude
 		mission_type, speed, heading = 4, CFG.zone_helicopter_speed or 20.0, -1.0
 		max_height = math.max(20, math.floor(tonumber(CFG.zone_helicopter_max_height) or 85))
-		min_height = math.max(5, math.floor(tonumber(CFG.zone_helicopter_min_height) or 35))
 		slow_down, behavior_flags = -1.0, 16 -- GTA VI unk3=-1; mission 4 + flag 16 requests coordinate circling
 	end
 	-- GTA VI 1.0.2.1 ABI: maxHeight, unk3, behaviorFlags, vec3, vec3.
 	-- Do not pass GTA V's separate minHeight/slowDownDistance layout here; it shifts
 	-- the final native arguments and turns the intended orbit into a point-to-point task.
-	local zero_vector = { x = 0.0, y = 0.0, z = 0.0 }
 	local ok, err = pcall(vise.native.call, SLOW.N_TASK_HELI_MISSION[1], SLOW.N_TASK_HELI_MISSION[2],
 		H.pilot, H.vehicle, target_vehicle, target_ped, tx, ty, tz, mission_type,
-		speed, radius, heading, max_height, slow_down, behavior_flags, zero_vector, zero_vector)
+		speed, radius, heading, max_height, slow_down, behavior_flags, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 	if not ok then
 		log_("[bhm] Buzzard " .. mode .. " mission failed for bank " .. tostring(Z.i) .. ": " .. tostring(err))
 		return false
