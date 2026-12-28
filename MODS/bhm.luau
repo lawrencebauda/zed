@@ -3266,10 +3266,12 @@ local function zone_helicopter_delete(H: any): ()
 	if not H then return end
 	tracked_release(H.vehicle_req)
 	tracked_release(H.pilot_req)
-	for _, ent in ipairs({ H.pilot, H.vehicle }) do
-		if ent and zone_entity_exists(ent) then
-			pcall(vise.native.call, SLOW.N_DELETE_ENTITY[1], SLOW.N_DELETE_ENTITY[2], buffer.fromstring(ent))
-		end
+	-- Do not use ipairs({ pilot, vehicle }): a nil pilot would stop iteration before the vehicle.
+	if H.pilot and zone_entity_exists(H.pilot) then
+		pcall(vise.native.call, SLOW.N_DELETE_ENTITY[1], SLOW.N_DELETE_ENTITY[2], buffer.fromstring(H.pilot))
+	end
+	if H.vehicle and zone_entity_exists(H.vehicle) then
+		pcall(vise.native.call, SLOW.N_DELETE_ENTITY[1], SLOW.N_DELETE_ENTITY[2], buffer.fromstring(H.vehicle))
 	end
 end
 
@@ -3286,7 +3288,7 @@ local function zone_helicopter_task(Z: any, H: any): boolean
 	-- continuous racetrack/orbit without relying on GTA V's coordinate-circle mission mode.
 	local ok, err = pcall(vise.native.call,
 		SLOW.N_TASK_HELI_MISSION[1], SLOW.N_TASK_HELI_MISSION[2],
-		H.pilot, H.vehicle, nil, nil, tx, ty, tz, 4,
+		H.pilot, H.vehicle, string.rep("\\0", 16), string.rep("\\0", 16), tx, ty, tz, 4,
 		CFG.zone_helicopter_speed or 38.0, 30.0, -1.0,
 		120, 35.0, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 	if not ok then
@@ -3299,7 +3301,9 @@ end
 
 local function zone_spawn_helicopter(Z: any, step: number): ()
 	if not CFG.zone_helicopter_enabled then return end
+	Z.helicopter_cooldown = math.max(0.0, (Z.helicopter_cooldown or 0.0) - math.max(0.0, step or 0.0))
 	local H = Z.helicopter
+	if not H and Z.helicopter_cooldown > 0.0 then return end
 	if not H then
 		local angle = (Z.heli_spawn_angle or 0.0) + 1.35
 		Z.heli_spawn_angle = angle
