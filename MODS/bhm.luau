@@ -2817,6 +2817,7 @@ function SLOW.evac_tick(dt: number): ()
 end
 end
 end
+end
 -- countdown, bottom right. seen: countdown started. rung: the alarm has gone off (cannot be cut again)
 SLOW.heist = { zones = {} :: { [number]: any }, timers = {} :: { [number]: number }, fires = {} :: { [number]: number }, vi = nil :: number?, left = 0.0, seen = {} :: { [number]: boolean }, rung = {} :: { [number]: boolean },
 	focus = nil :: number?, fire = nil :: number?, t = 0.0, w = 0, pin = 0.0, veil = 0.0 }
@@ -5020,7 +5021,8 @@ end
 -- fixes: on/off key, and rolling the kit back when an older save is loaded
 function SLOW.save_heat()
 	if not SLOW.heat_loaded or not SLOW.fixed("save_heat") then return end
-	local out = { clock = SLOW.game_time(), zones = {}, timers = {}, timer_sound_played = TIMER_SND.played, timer_sound_vi = TIMER_SND.vi }
+	-- Persist the configured duration so a CFG edit can invalidate stale saved countdowns.
+	local out = { clock = SLOW.game_time(), timer_duration = CFG.heist_seconds, zones = {}, timers = {}, timer_sound_played = TIMER_SND.played, timer_sound_vi = TIMER_SND.vi }
 	for i, Z in pairs(SLOW.heist.zones) do
 		table.insert(out.zones, { i = i, left = Z.left, triggered = Z.triggered })
 	end
@@ -5038,8 +5040,18 @@ function SLOW.load_heat()
 	if not now or not h.clock or math.abs(now - h.clock) > 60 then
 		return -- different save after restart
 	end
+	local duration_changed = tonumber(h.timer_duration) ~= tonumber(CFG.heist_seconds)
 	for _, e in h.timers or {} do
-		if VAULTS[e.i] then SLOW.heist.timers[e.i], SLOW.heist.seen[e.i] = e.left, true end
+		if VAULTS[e.i] then
+			local restored_left = duration_changed and math.max(0, tonumber(CFG.heist_seconds) or 0) or tonumber(e.left)
+			if restored_left and restored_left > 0 then
+				SLOW.heist.timers[e.i], SLOW.heist.seen[e.i] = restored_left, true
+			end
+		end
+	end
+	if duration_changed then
+		log_(string.format("heist timer: saved duration %s s -> CFG.heist_seconds %s s; active countdown rebased",
+			tostring(h.timer_duration or "legacy"), tostring(CFG.heist_seconds)))
 	end
 	-- A restored countdown must not replay timer.wav merely because the script restarted.
 	TIMER_SND.id = nil
