@@ -2892,7 +2892,7 @@ SLOW.N_CREATE_PED_TRACKED = { "VISE::_CREATE_PED_TRACKED", "u64,v3,f32->u32" }
 SLOW.N_CREATE_RESULT = { "VISE::_CREATE_RESULT", "u32->i32,h" }
 SLOW.N_CREATE_RELEASE = { "VISE::_CREATE_RELEASE", "u32->" }
 -- GTA VI 1.0.2.1 native: coordinate-based helicopter mission; extra vectors are native-required.
-SLOW.N_TASK_HELI_MISSION = { "0x785D414B252FD61E", "h,h,h,h,v3,i32,f32,f32,f32,i32,i32,f32,i32->" }
+SLOW.N_TASK_HELI_MISSION = { "0x785D414B252FD61E", "h,h,h,h,v3,i32,f32,f32,f32,i32,f32,i32,v3,v3->" }
 SLOW.N_SET_VEHICLE_ENGINE_ON = { "0x3465D18749B305EB", "h,b,b,b->" }
 SLOW.N_SET_HELI_BLADES_FULL_SPEED = { "0xEF04CB3267A60B06", "h->" }
 SLOW.N_DELETE_ENTITY = { "ENTITY::DELETE_ENTITY", "buf->" }
@@ -3451,7 +3451,7 @@ local function zone_helicopter_task(Z: any, H: any, player_ped: any, wanted: num
 		heading = -1.0
 		max_height = CFG.zone_helicopter_pursuit_max_height or 85
 		min_height = CFG.zone_helicopter_pursuit_min_height or 35
-		slow_down, behavior_flags = 5.0, 0
+		slow_down, behavior_flags = -1.0, 0
 	else
 		local range_multiplier = math.max(0.1, tonumber(CFG.zone_helicopter_range_multiplier) or 1.0)
 		radius = math.max(8.0, (CFG.zone_helicopter_orbit_radius or 48.0) * range_multiplier)
@@ -3460,11 +3460,15 @@ local function zone_helicopter_task(Z: any, H: any, player_ped: any, wanted: num
 		mission_type, speed, heading = 4, CFG.zone_helicopter_speed or 20.0, -1.0
 		max_height = math.max(20, math.floor(tonumber(CFG.zone_helicopter_max_height) or 85))
 		min_height = math.max(5, math.floor(tonumber(CFG.zone_helicopter_min_height) or 35))
-		slow_down, behavior_flags = 5.0, 16 -- mission 4 + flag 16 = circle coordinate, facing inward
+		slow_down, behavior_flags = -1.0, 16 -- GTA VI unk3=-1; mission 4 + flag 16 requests coordinate circling
 	end
+	-- GTA VI 1.0.2.1 ABI: maxHeight, unk3, behaviorFlags, vec3, vec3.
+	-- Do not pass GTA V's separate minHeight/slowDownDistance layout here; it shifts
+	-- the final native arguments and turns the intended orbit into a point-to-point task.
+	local zero_vector = { x = 0.0, y = 0.0, z = 0.0 }
 	local ok, err = pcall(vise.native.call, SLOW.N_TASK_HELI_MISSION[1], SLOW.N_TASK_HELI_MISSION[2],
 		H.pilot, H.vehicle, target_vehicle, target_ped, tx, ty, tz, mission_type,
-		speed, radius, heading, max_height, min_height, slow_down, behavior_flags)
+		speed, radius, heading, max_height, slow_down, behavior_flags, zero_vector, zero_vector)
 	if not ok then
 		log_("[bhm] Buzzard " .. mode .. " mission failed for bank " .. tostring(Z.i) .. ": " .. tostring(err))
 		return false
