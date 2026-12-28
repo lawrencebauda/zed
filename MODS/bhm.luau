@@ -34,7 +34,7 @@ local CFG = {
 	zone_blinks = 2,               -- how many times the red zone blinks when the timer runs out (0 = no blink)
 	zone_blink_speed = 0.1,       -- BLINK SPEED: seconds for each off and each on; smaller = faster
 	zone_patrol_enabled = true,    -- dispatch native cops toward the bank when the alarm trips
-	responding_unit_esp = true, -- DEBUG ESP + entity minimap blips for spawned police cruisers, officers and helicopter; set false to disable
+	responding_unit_esp = false, -- DEBUG ESP + entity minimap blips for spawned police cruisers, officers and helicopter; disabled for performance/debug isolation
 	native_call_audit = false, -- true logs wrapper-routed native call counts every 5 seconds
 	civilian_evacuation = true, -- evacuate civilians only after the bank alarm actually trips
 	civilian_evacuation_scan_radius = 55.0, -- radius used to locate nearby ambient peds around each bank
@@ -57,7 +57,7 @@ local CFG = {
 	zone_helicopter_altitude = 42.0, -- orbit height above the bank centre (metres); ESP uses this exact value
 	zone_helicopter_max_height = 85, -- native maximum flight height above terrain/obstructions
 	zone_helicopter_min_height = 35, -- native minimum clearance above terrain
-	zone_helicopter_path_esp = true, -- draw projected dots for the helicopter's circular route and altitude
+	zone_helicopter_path_esp = false, -- draw projected dots for the helicopter's circular route and altitude; disabled for performance/debug isolation
 	zone_helicopter_path_segments = 36, -- number of dots around the projected orbit (8-72)
 	zone_helicopter_pursuit_speed = 42.0, -- cruise speed while following a wanted player
 	zone_helicopter_pursuit_radius = 32.0, -- preferred distance from the wanted player
