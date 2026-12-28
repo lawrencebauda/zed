@@ -2568,10 +2568,10 @@ local BANK_SECURITY_MODELS = { "0x19C1DCF503E4D576", "0x7A0560E1931C1ECE" }
 local function normalize_model_key(model: any): string?
 	if type(model) == "string" then
 		local key = string.upper(model)
-		if string.sub(key, 1, 2) ~= "0X" then key = "0x" .. key end
-		return key
+		if string.sub(key, 1, 2) == "0X" then key = string.sub(key, 3) end
+		return "0x" .. key
 	elseif type(model) == "number" then
-		return string.upper(string.format("0x%016X", model))
+		return "0x" .. string.upper(string.format("%016X", model))
 	end
 	return nil
 end
