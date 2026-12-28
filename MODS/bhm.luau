@@ -3144,8 +3144,8 @@ if UI then
 							local w, h = 24 * k, 24 * k * 261 / 343
 							local angle = tonumber(m.arrow_angle) or 0.0
 							local dx, dy = tonumber(m.arrow_dx) or 0.0, tonumber(m.arrow_dy) or -1.0
-							local ax = screen_cx - dx * h / 2 - w / 2
-							local ay = screen_cy - dy * h / 2 - h / 2
+							local ax = screen_cx + dx * h / 2 - w / 2
+							local ay = screen_cy + dy * h / 2 - h / 2
 							local nx, ny = (ax + w / 2) / Draw.width(), (ay + h / 2) / Draw.height()
 							local nw, nh = w / Draw.width(), h / Draw.height()
 							local sig = "u64,u32,f32,f32,f32,f32,f32,i32,i32,i32,i32,f32,f32,f32,f32->"
