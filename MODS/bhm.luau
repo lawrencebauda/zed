@@ -2,7 +2,7 @@
 -- Copyright (c) 2026 the Bank Heist Mod authors. MIT License (see LICENSE). Needs VISE 0.6.0; the vault alarm hook is bhm-alarm-guard.asi.
 
 local RELEASE = true
-local MOD_VERSION = "1.0.10"
+local MOD_VERSION = "1.0.11"
 
 local CFG = {
 	dev_keys = false, -- Ctrl+Numpad set-up keys and Ctrl+arrow drill nudges (for mapping)
@@ -33,7 +33,7 @@ local CFG = {
 	zone_cruiser_spawn_dist = 85.0, -- distance outside the red zone to spawn responding cruisers
 	zone_cruiser_speed = 38.0, -- urgent response speed in m/s
 	zone_cruiser_driving_style = 786468, -- rushed: ignore red lights and drive around traffic; no law-abiding stop flags
-	zone_arrival_radius = 18.0, -- arrival distance for officer dismount
+	zone_arrival_radius = 7.0, -- cruiser must get within 7 m of its bank-side road node before officers dismount
 	zone_foot_patrol_refresh = 24.0, -- seconds between foot patrol task refreshes
 	zone_player_engage = true, -- engage wanted players inside this active red zone
 	-- notice shown when time runs out while you are outside the bank
@@ -2703,8 +2703,12 @@ local function zone_find_bank_road_node(Z: any, slot: number): (number?, number?
 	-- Give each cruiser a distinct road-node sector around the bank perimeter.
 	local slots = math.max(1, CFG.zone_cruisers_max or 3)
 	local desired = ((slot - 1) * (2.0 * math.pi / slots)) + (Z.destination_rotation or 0.0)
-	local target_radius = math.max(16.0, (Z.r or 25.0) * 0.72)
-	local radii = { target_radius, target_radius + 12.0, target_radius + 24.0, 12.0, 24.0, 36.0, 48.0 }
+	-- Aim for the inner edge of the bank's red zone, not a distant outer ring.
+	-- Search progressively farther only when the road graph has no closer node.
+	local zone_radius = Z.r or 25.0
+	local target_radius = math.max(6.0, zone_radius * 0.30)
+	local radii = { target_radius, target_radius + 5.0, target_radius + 10.0,
+		target_radius + 15.0, target_radius + 20.0, target_radius + 25.0 }
 	local best_x, best_y, best_z, best_h = nil, nil, nil, nil
 	local best_score = math.huge
 	Z.dispatch_destinations = Z.dispatch_destinations or {}
@@ -2722,7 +2726,9 @@ local function zone_find_bank_road_node(Z: any, slot: number): (number?, number?
 				local d = math.sqrt(dx * dx + dy * dy)
 				local angle = math.atan2(dy, dx)
 				local delta = math.abs((angle - desired + math.pi) % (2.0 * math.pi) - math.pi)
-				local score = delta * 35.0 + math.abs(d - target_radius)
+				-- Strongly prefer the closest usable road node to the bank while
+				-- retaining separate approach sectors for the other cruisers.
+				local score = delta * 16.0 + math.abs(d - target_radius) * 5.0
 				for other_slot, other in pairs(Z.dispatch_destinations) do
 					if other_slot ~= slot and other then
 						local ox, oy = x - other.x, y - other.y
@@ -2730,7 +2736,7 @@ local function zone_find_bank_road_node(Z: any, slot: number): (number?, number?
 						if separation < 18.0 then score += (18.0 - separation) * 12.0 end
 					end
 				end
-				if d <= 90.0 and score < best_score then
+				if d <= zone_radius + 10.0 and score < best_score then
 					best_x, best_y, best_z = x, y, z
 					best_h, best_score = buffer.readf32(heading, 0), score
 				end
@@ -2756,8 +2762,10 @@ local function zone_start_bank_route(Z: any, P: any): boolean
 	P.target_x, P.target_y, P.target_z, P.target_h = target_x, target_y, target_z, target_h
 	Z.dispatch_destinations = Z.dispatch_destinations or {}
 	Z.dispatch_destinations[slot] = { x = target_x, y = target_y, z = target_z }
-	log_(string.format("[bhm] dispatch road node bank=%d slot=%d style=%d node=(%.1f,%.1f,%.1f) heading=%.1f",
-		Z.i, slot, CFG.zone_cruiser_driving_style or 786468, target_x, target_y, target_z, target_h or 0.0))
+	local bank_distance = dist(target_x, target_y, target_z, Z.x, Z.y, Z.z)
+	log_(string.format("[bhm] dispatch road node bank=%d slot=%d style=%d node=(%.1f,%.1f,%.1f) bank_dist=%.1fm zone_r=%.1fm heading=%.1f",
+		Z.i, slot, CFG.zone_cruiser_driving_style or 786468, target_x, target_y, target_z,
+		bank_distance, Z.r or 25.0, target_h or 0.0))
 	local ok_task, task_err = pcall(vise.native.call, SLOW.N_TASK_VEH_DRIVE[1], SLOW.N_TASK_VEH_DRIVE[2],
 		P.driver, P.vehicle, target_x, target_y, target_z, CFG.zone_cruiser_speed or 38.0, 1, P.vehicle_model, CFG.zone_cruiser_driving_style or 786468, 5.0, -1.0)
 	if not ok_task then
@@ -2791,7 +2799,11 @@ local function zone_update_officers(Z: any, player_ped: any, step: number): ()
 				local vx, vy, vz = nat(N.GET_ENTITY_COORDS, O.vehicle, true)
 				if type(vx) == "number" and dist(vx, vy, vz, O.target_x, O.target_y, O.target_z) <= (CFG.zone_arrival_radius or 18.0) then
 					local ok_leave = pcall(vise.native.call, SLOW.N_TASK_LEAVE_ANY_VEHICLE[1], SLOW.N_TASK_LEAVE_ANY_VEHICLE[2], O.ped, 0, 0)
-					if ok_leave then O.phase, O.timer = "exiting", 0.0 end
+					if ok_leave then
+						O.phase, O.timer = "exiting", 0.0
+						log_(string.format("[bhm] cruiser reached bank-side parking node bank=%d; dismount requested (arrival <= %.1fm)",
+							Z.i, CFG.zone_arrival_radius or 7.0))
+					end
 				end
 			elseif O.phase == "exiting" then
 				if nat(SLOW.N_IN_VEHICLE, O.ped, false) ~= true then
