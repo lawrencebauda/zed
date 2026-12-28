@@ -2556,6 +2556,8 @@ SLOW.panic_started = SLOW.panic_started or {}
 SLOW.panic_queue = SLOW.panic_queue or {}
 SLOW.panic_total = SLOW.panic_total or 0
 SLOW.panic_arrivals = SLOW.panic_arrivals or {}
+SLOW.panic_civilians = SLOW.panic_civilians or {}
+SLOW.panic_sweep_t = SLOW.panic_sweep_t or 0.0
 -- The ped-list model name for bank security is "securityguardbank".
 -- Resolve it through VISE's JOAAT helper so the model check is exact.
 local BANK_SECURITY_MODEL = j32("securityguardbank")
@@ -2564,6 +2566,30 @@ local function is_bhm_response_officer(ped): boolean
 		for _, officer in ipairs(Z.cops or {}) do
 			if officer == ped then return true end
 		end
+	end
+	return false
+end
+
+-- Bank police model whitelist; BHM-spawned response officers are separately tracked.
+local BANK_COP_MODELS = {
+	j32("s_m_y_cop_01"),
+	j32("s_f_y_cop_01"),
+	j32("s_m_y_cop_02"),
+	j32("s_m_y_hwaycop_01"),
+	j32("s_m_y_sheriff_01"),
+	j32("s_f_y_sheriff_01"),
+	j32("s_m_y_ranger_01"),
+	j32("s_m_y_swat_01"),
+	j32("s_m_y_cop_traffic_01"),
+	j32("police"),
+}
+local function is_bank_authorized_ped(ped): boolean
+	if is_bhm_response_officer(ped) then return true end
+	local model = nat(N.GET_ENTITY_MODEL, ped)
+	if type(model) ~= "number" then return false end
+	if model == BANK_SECURITY_MODEL then return true end
+	for _, cop_model in ipairs(BANK_COP_MODELS) do
+		if model == cop_model then return true end
 	end
 	return false
 end
@@ -2608,36 +2634,75 @@ function SLOW.panic_bank_npcs(vi: number, v): ()
 					and npc_in_bank_interior(vi, v, px, py, pz) then
 					local model = nat(N.GET_ENTITY_MODEL, npc)
 					local is_security = type(model) == "number" and model == BANK_SECURITY_MODEL
-					-- Give each interior NPC a separate nearby defensive position. Sample
-					-- around their current location and reject points outside this bank.
-					local tx, ty, tz = px, py, pz
-					for attempt = 1, 12 do
-						local angle = math.random() * math.pi * 2
-						local radius = 2.0 + math.random() * 4.0
-						local cx, cy = px + math.cos(angle) * radius, py + math.sin(angle) * radius
-						if npc_in_bank_interior(vi, v, cx, cy, pz) then
-							tx, ty = cx, cy
-							break
+					local authorized = is_bank_authorized_ped(npc)
+					if authorized then
+						-- Give each authorized responder a separate defensive position.
+						local tx, ty, tz = px, py, pz
+						for attempt = 1, 12 do
+							local angle = math.random() * math.pi * 2
+							local radius = 2.0 + math.random() * 4.0
+							local cx, cy = px + math.cos(angle) * radius, py + math.sin(angle) * radius
+							if npc_in_bank_interior(vi, v, cx, cy, pz) then
+								tx, ty = cx, cy
+								break
+							end
 						end
+						table.insert(SLOW.panic_queue, {
+							ped = npc, x = v.door.x, y = v.door.y, z = v.door.z,
+							tx = tx, ty = ty, tz = tz, bank = vi,
+							police = true, security = is_security
+						})
+						if is_security then security_queued += 1 end
+					else
+						-- Civilians are evacuated from the bank immediately.
+						table.insert(SLOW.panic_queue, {
+							ped = npc, x = v.door.x, y = v.door.y, z = v.door.z,
+							bank = vi, police = false
+						})
 					end
-					-- Keep all interior occupants from fleeing, but spread their defensive
-					-- destinations instead of sending the whole group toward one point.
-					table.insert(SLOW.panic_queue, {
-						ped = npc, x = v.door.x, y = v.door.y, z = v.door.z,
-						tx = tx, ty = ty, tz = tz,
-						bank = vi, police = true, security = is_security
-					})
 					queued += 1
-					if is_security then security_queued += 1 end
 				end
 			end
 		end
 	end
 	SLOW.panic_total = SLOW.panic_total + queued
-	log_(string.format("bank panic: queued %d interior NPC(s), including %d securityguardbank guard(s), at bank %d from %d live peds; no interior flee tasks", queued, security_queued, vi, #peds))
+	log_(string.format("bank panic: queued %d interior NPC(s), %d securityguardbank guard(s); civilians evacuated, authorized responders retained at bank %d (%d live peds)", queued, security_queued, vi, #peds))
 end
 
 vise.on_tick(function(_dt: number)
+	local step = _dt or 0.016
+	SLOW.panic_sweep_t = SLOW.panic_sweep_t + step
+	-- Keep the bank restricted after the initial alarm snapshot: any civilian
+	-- who enters the interior later is immediately sent away again.
+	if SLOW.panic_sweep_t >= 1.5 then
+		SLOW.panic_sweep_t = 0.0
+		for bank_index, active in pairs(SLOW.panic_started) do
+			if active then
+				local bank = VAULTS[bank_index]
+				if bank and WORLD_HELPERS and type(WORLD_HELPERS.get_all_peds) == "function" then
+					local scan_ok, live_peds = pcall(WORLD_HELPERS.get_all_peds)
+					if scan_ok and type(live_peds) == "table" then
+						SLOW.panic_civilians[bank_index] = SLOW.panic_civilians[bank_index] or {}
+						local handled = SLOW.panic_civilians[bank_index]
+						for _, ped in ipairs(live_peds) do
+							if ped ~= player() and vise.native.handle_valid(ped)
+								and nat(N.IS_PED_A_PLAYER, ped) ~= true
+								and not is_bank_authorized_ped(ped) then
+								local px, py, pz = nat(N.GET_ENTITY_COORDS, ped, true)
+								if type(px) == "number" and dist(px, py, pz, bank.door.x, bank.door.y, bank.door.z) <= 35.0
+									and npc_in_bank_interior(bank_index, bank, px, py, pz)
+									and not handled[ped] then
+									handled[ped] = true
+									table.insert(SLOW.panic_queue, { ped = ped, x = bank.door.x, y = bank.door.y, z = bank.door.z, bank = bank_index, police = false })
+									log_("bank access control: civilian entering tripped bank; evacuation queued for bank " .. tostring(bank_index))
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
 	local queue = SLOW.panic_queue
 	local processed = 0
 	while #queue > 0 and processed < 8 do
@@ -2659,7 +2724,7 @@ vise.on_tick(function(_dt: number)
 				ok, err = pcall(vise.native.call, N.TASK_FLEE_COORD[1], N.TASK_FLEE_COORD[2],
 					item.ped, item.x, item.y, item.z, 100, -1)
 				if not ok then
-					log_("bank panic: flee task failed for bank " .. tostring(item.bank) .. ": " .. tostring(err))
+					log_("bank panic: civilian evacuation task failed for bank " .. tostring(item.bank) .. ": " .. tostring(err))
 				end
 			end
 		end
