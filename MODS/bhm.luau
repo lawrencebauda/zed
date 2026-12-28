@@ -60,6 +60,7 @@ local CFG = {
 	zone_helicopter_path_segments = 36, -- number of dots around the projected orbit (8-72)
 	zone_helicopter_pursuit_speed = 42.0, -- cruise speed while following a wanted player
 	zone_helicopter_pursuit_radius = 32.0, -- preferred distance from the wanted player
+	zone_helicopter_pursuit_height = 60.0, -- TASK_HELI_CHASE vertical offset above the followed player (metres)
 	zone_helicopter_pursuit_max_height = 85, -- maximum pursuit flight height
 	zone_helicopter_pursuit_min_height = 35, -- minimum pursuit clearance
 	zone_helicopter_sight_range = 450.0, -- maximum distance at which the pilot can visually identify the wanted player
@@ -3460,15 +3461,20 @@ local function zone_helicopter_task(Z: any, H: any, player_ped: any, wanted: num
 	local pursuing = wanted > 0 and H.spotted == true and player_ped ~= nil and zone_entity_exists(player_ped)
 	if pursuing then
 		if H.flight_mode == "native_chase" and H.target_ped == player_ped then return true end
-		local px, py, pz = nat(N.GET_ENTITY_COORDS, player_ped, true)
-		if type(px) ~= "number" or type(py) ~= "number" or type(pz) ~= "number" then return false end
-		local ok, err = pcall(vise.native.call, SLOW.N_TASK_HELI_CHASE[1], SLOW.N_TASK_HELI_CHASE[2], H.pilot, player_ped, px, py, pz)
+		-- TASK_HELI_CHASE's Vector3 is an OFFSET from the followed entity, NOT
+		-- the entity's world coordinates. Passing GET_ENTITY_COORDS here made the
+		-- aircraft seek an enormous offset and fly away from the player.
+		-- Keep the native pilot AI in control and hold a stable overhead pursuit position.
+		local pursuit_height = math.max(25.0, tonumber(CFG.zone_helicopter_pursuit_height) or 60.0)
+		local ok, err = pcall(vise.native.call, SLOW.N_TASK_HELI_CHASE[1], SLOW.N_TASK_HELI_CHASE[2],
+			H.pilot, player_ped, 0.0, 0.0, pursuit_height)
 		if not ok then
 			log_("[bhm] native helicopter chase handoff failed for bank " .. tostring(Z.i) .. ": " .. tostring(err))
 			return false
 		end
 		H.flight_mode, H.target_ped, H.patrol_timer = "native_chase", player_ped, 0.0
-		log_("[bhm] pilot handed full flight control to GTA VI native helicopter chase AI; bank=" .. tostring(Z.i))
+		log_("[bhm] pilot handed full flight control to GTA VI native helicopter chase AI; offset=(0,0,"
+			.. tostring(pursuit_height) .. ") bank=" .. tostring(Z.i))
 		return true
 	end
 	if H.flight_mode == "orbit" then return true end
