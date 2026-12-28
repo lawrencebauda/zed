@@ -2898,6 +2898,7 @@ SLOW.N_CREATE_RESULT = { "VISE::_CREATE_RESULT", "u32->i32,h" }
 SLOW.N_CREATE_RELEASE = { "VISE::_CREATE_RELEASE", "u32->" }
 -- GTA VI 1.0.2.1 native: coordinate-based helicopter mission; extra vectors are native-required.
 SLOW.N_TASK_HELI_MISSION = { "0x785D414B252FD61E", "h,h,h,h,v3,i32,f32,f32,f32,i32,f32,i32,v3,v3->" }
+SLOW.N_TASK_HELI_CHASE = { "0xC72F525F537C4E24", "h,h,v3->" } -- native autonomous helicopter chase
 SLOW.N_SET_VEHICLE_ENGINE_ON = { "0x3465D18749B305EB", "h,b,b,b->" }
 SLOW.N_SET_HELI_BLADES_FULL_SPEED = { "0xEF04CB3267A60B06", "h->" }
 SLOW.N_DELETE_ENTITY = { "ENTITY::DELETE_ENTITY", "buf->" }
@@ -3442,42 +3443,35 @@ end
 -- Native helicopter mission modes: circle the bank coordinates while not wanted;
 -- follow the live player entity when wanted stars are active.
 local function zone_helicopter_task(Z: any, H: any, player_ped: any, wanted: number): boolean
-	-- A wanted level alone does not reveal the suspect to the helicopter; the pilot must first witness them.
+	-- After confirmed visual identification, let GTA VI's own helicopter AI fly the pursuit.
 	local pursuing = wanted > 0 and H.spotted == true and player_ped ~= nil and zone_entity_exists(player_ped)
-	local mode = pursuing and "pursuit" or "orbit"
-	if H.flight_mode == mode and (not pursuing or H.target_ped == player_ped) then return true end
-	local null_handle = string.rep(string.char(0), 16)
-	local target_vehicle, target_ped = null_handle, pursuing and player_ped or null_handle
-	local tx, ty, tz = 0.0, 0.0, 0.0
-	local mission_type, speed, radius, heading, max_height, slow_down, behavior_flags
 	if pursuing then
-		mission_type = 7 -- follow target ped continuously
-		speed = CFG.zone_helicopter_pursuit_speed or 42.0
-		radius = CFG.zone_helicopter_pursuit_radius or 32.0
-		heading = -1.0
-		max_height = CFG.zone_helicopter_pursuit_max_height or 85
-		slow_down, behavior_flags = -1.0, 0
-	else
-		local range_multiplier = math.max(0.1, tonumber(CFG.zone_helicopter_range_multiplier) or 1.0)
-		radius = math.max(8.0, (CFG.zone_helicopter_orbit_radius or 48.0) * range_multiplier)
-		local altitude = math.max(10.0, tonumber(CFG.zone_helicopter_altitude) or 42.0)
-		tx, ty, tz = Z.x, Z.y, Z.z + altitude
-		mission_type, speed, heading = 4, CFG.zone_helicopter_speed or 20.0, -1.0
-		max_height = math.max(20, math.floor(tonumber(CFG.zone_helicopter_max_height) or 85))
-		slow_down, behavior_flags = -1.0, 16 -- GTA VI unk3=-1; mission 4 + flag 16 requests coordinate circling
+		if H.flight_mode == "native_chase" and H.target_ped == player_ped then return true end
+		local px, py, pz = nat(N.GET_ENTITY_COORDS, player_ped, true)
+		if type(px) ~= "number" or type(py) ~= "number" or type(pz) ~= "number" then return false end
+		local ok, err = pcall(vise.native.call, SLOW.N_TASK_HELI_CHASE[1], SLOW.N_TASK_HELI_CHASE[2], H.pilot, player_ped, px, py, pz)
+		if not ok then
+			log_("[bhm] native helicopter chase handoff failed for bank " .. tostring(Z.i) .. ": " .. tostring(err))
+			return false
+		end
+		H.flight_mode, H.target_ped, H.patrol_timer = "native_chase", player_ped, 0.0
+		log_("[bhm] pilot handed full flight control to GTA VI native helicopter chase AI; bank=" .. tostring(Z.i))
+		return true
 	end
-	-- GTA VI 1.0.2.1 ABI: maxHeight, unk3, behaviorFlags, vec3, vec3.
-	-- Do not pass GTA V's separate minHeight/slowDownDistance layout here; it shifts
-	-- the final native arguments and turns the intended orbit into a point-to-point task.
-	local ok, err = pcall(vise.native.call, SLOW.N_TASK_HELI_MISSION[1], SLOW.N_TASK_HELI_MISSION[2],
-		H.pilot, H.vehicle, target_vehicle, target_ped, tx, ty, tz, mission_type,
-		speed, radius, heading, max_height, slow_down, behavior_flags, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+	if H.flight_mode == "orbit" then return true end
+	local null_handle = string.rep(string.char(0), 16)
+	local tx, ty, tz = Z.x, Z.y, Z.z + math.max(10.0, tonumber(CFG.zone_helicopter_altitude) or 42.0)
+	local range_multiplier = math.max(0.1, tonumber(CFG.zone_helicopter_range_multiplier) or 1.0)
+	local radius = math.max(8.0, (CFG.zone_helicopter_orbit_radius or 48.0) * range_multiplier)
+	local speed = CFG.zone_helicopter_speed or 20.0
+	local max_height = math.max(20, math.floor(tonumber(CFG.zone_helicopter_max_height) or 85))
+	local ok, err = pcall(vise.native.call, SLOW.N_TASK_HELI_MISSION[1], SLOW.N_TASK_HELI_MISSION[2], H.pilot, H.vehicle, null_handle, null_handle, tx, ty, tz, 4, speed, radius, -1.0, max_height, -1.0, 16, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 	if not ok then
-		log_("[bhm] Buzzard " .. mode .. " mission failed for bank " .. tostring(Z.i) .. ": " .. tostring(err))
+		log_("[bhm] Buzzard orbit mission failed for bank " .. tostring(Z.i) .. ": " .. tostring(err))
 		return false
 	end
-	H.flight_mode, H.target_ped, H.patrol_timer = mode, (pursuing and player_ped or nil), 0.0
-	log_("[bhm] Buzzard flight mode=" .. mode .. " bank=" .. tostring(Z.i))
+	H.flight_mode, H.target_ped, H.patrol_timer = "orbit", nil, 0.0
+	log_("[bhm] Buzzard flight mode=orbit bank=" .. tostring(Z.i))
 	return true
 end
 
@@ -3602,9 +3596,9 @@ local function zone_spawn_helicopter(Z: any, player_ped: any, step: number): ()
 			end
 		end
 	end
-	local desired_mode = (wanted > 0 and H.spotted) and "pursuit" or "orbit"
-	-- Keep orbiting until the pilot has actually witnessed and reported the wanted player.
-	if H.flight_mode ~= desired_mode or (desired_mode == "pursuit" and H.target_ped ~= player_ped) then
+	local desired_mode = (wanted > 0 and H.spotted) and "native_chase" or "orbit"
+	-- Issue native chase handoff once; do not overwrite the game's autonomous flight task each tick.
+	if H.flight_mode ~= desired_mode or (desired_mode == "native_chase" and H.target_ped ~= player_ped) then
 		if not zone_helicopter_task(Z, H, player_ped, wanted) then
 			zone_helicopter_delete(H); Z.helicopter = nil
 			Z.helicopter_cooldown = CFG.zone_patrol_refresh or 5.0
