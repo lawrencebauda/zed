@@ -35,6 +35,7 @@ local CFG = {
 	zone_blink_speed = 0.1,       -- BLINK SPEED: seconds for each off and each on; smaller = faster
 	zone_patrol_enabled = true,    -- dispatch native cops toward the bank when the alarm trips
 	responding_unit_esp = true, -- DEBUG ESP + entity minimap blips for spawned police cruisers, officers and helicopter; set false to disable
+	native_call_audit = false, -- true logs wrapper-routed native call counts every 5 seconds
 	civilian_evacuation = true, -- evacuate civilians only after the bank alarm actually trips
 	civilian_evacuation_scan_radius = 55.0, -- radius used to locate nearby ambient peds around each bank
 	civilian_evacuation_scan_seconds = 8.0, -- keep discovering civilians briefly after alarm activation
@@ -431,6 +432,7 @@ end
 pcall(resolve_names)
 
 local LOGGED = {}
+local NATIVE_AUDIT = { elapsed = 0.0, total = 0, by_name = {} :: { [string]: number } }
 local function log_(msg: string): ()
 	local n = (LOGGED[msg] or 0) + 1
 	LOGGED[msg] = n
@@ -439,6 +441,11 @@ local function log_(msg: string): ()
 end
 
 local function nat(entry, ...)
+	if CFG.native_call_audit == true then
+		local name = tostring(entry[1])
+		NATIVE_AUDIT.total += 1
+		NATIVE_AUDIT.by_name[name] = (NATIVE_AUDIT.by_name[name] or 0) + 1
+	end
 	local ok, a, b, c = pcall(vise.native.call, entry[1], entry[2], ...)
 	if not ok then
 		log_("native " .. entry[1] .. " failed: " .. tostring(a))
@@ -2673,9 +2680,15 @@ local function evac_inside_active_zone(bank_index: number, px: number, py: numbe
 end
 
 local function evac_order_flee(ped: string): boolean
-	-- Interrupt seated/phone/ambient scenario tasks first; otherwise they can
-	-- keep the ped locked in its chair while the flee task silently loses priority.
+	-- Full task clear is reserved for initial acquisition of a civilian.
 	pcall(NpcDirector.clear_tasks, ped, true)
+	local ok_call, result = pcall(NpcDirector.set_flee_from_player, ped, nil, 0)
+	return ok_call and result == true
+end
+
+local function evac_reissue_flee(ped: string): boolean
+	-- Refresh flee intent without repeatedly clearing the task stack; this
+	-- avoids interrupting navigation/avoidance and reduces task-manager work.
 	local ok_call, result = pcall(NpcDirector.set_flee_from_player, ped, nil, 0)
 	return ok_call and result == true
 end
@@ -2821,6 +2834,25 @@ function SLOW.guard_hostile_tick(player_ped: string, px: number, py: number, pz:
 	end
 end
 
+function SLOW.native_audit_tick(dt: number): ()
+	if CFG.native_call_audit ~= true then
+		NATIVE_AUDIT.elapsed, NATIVE_AUDIT.total = 0.0, 0
+		table.clear(NATIVE_AUDIT.by_name)
+		return
+	end
+	NATIVE_AUDIT.elapsed += math.max(0.0, dt or 0.0)
+	if NATIVE_AUDIT.elapsed < 5.0 then return end
+	local elapsed, total = NATIVE_AUDIT.elapsed, NATIVE_AUDIT.total
+	local top = {}
+	for name, count in pairs(NATIVE_AUDIT.by_name) do table.insert(top, { name = name, count = count }) end
+	table.sort(top, function(a, b) return a.count > b.count end)
+	local parts = {}
+	for i = 1, math.min(5, #top) do parts[i] = string.format("%s=%d", top[i].name, top[i].count) end
+	log_(string.format("native audit: %.1fs total=%d top=[%s] (nat wrapper only)", elapsed, total, table.concat(parts, ", ")))
+	NATIVE_AUDIT.elapsed, NATIVE_AUDIT.total = 0.0, 0
+	table.clear(NATIVE_AUDIT.by_name)
+end
+
 function SLOW.evac_tick(dt: number): ()
 	if CFG.civilian_evacuation ~= true then return end
 	local step = math.max(0.0, dt or 0.0)
@@ -2868,7 +2900,7 @@ function SLOW.evac_tick(dt: number): ()
 								state.reissue = (state.reissue or 0.0) + 0.5
 								if state.reissue >= (CFG.civilian_evacuation_reissue_seconds or 2.0) then
 									state.reissue = 0.0
-									evac_order_flee(ped)
+									evac_reissue_flee(ped)
 								end
 							end
 						end
@@ -5591,6 +5623,7 @@ vise.on_tick(function(dt: number)
 		end
 	end
 	responding_unit_esp_sync(dt)
+	SLOW.native_audit_tick(dt)
 	SLOW.at = { x = x, y = y, z = z }
 	-- repair: a cap left at 0 (reload or crash while protected) would block every star
 	if SLOW.cap_flag == nil then
