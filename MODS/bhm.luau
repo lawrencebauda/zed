@@ -4,6 +4,11 @@
 local RELEASE = true
 local MOD_VERSION = "1.0.12"
 
+-- BANK SECURITY GUARD PED MODELS (REFERENCE)
+-- Female: s_f_x_aa_securityguardbank_00
+-- Male:   s_m_x_aa_securityguardbank_00
+-- These bank security personnel are NOT civilians and must be excluded from
+-- civilian evacuation; keep them at the bank in an alerted/armed response state.
 local CFG = {
 	dev_keys = false, -- Ctrl+Numpad set-up keys and Ctrl+arrow drill nudges (for mapping)
 	mapping_menu = false, -- F9 mapping menu (add or fix a vault yourself). Set true to turn it on
