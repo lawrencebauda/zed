@@ -4767,8 +4767,18 @@ vise.on_tick(function(dt: number)
 					-- Preserve any wanted level already above the configured target.
 					local alarm_wanted = math.max(w, CFG.wanted_on_alarm or 4)
 					if alarm_wanted > w then
+						-- The alarm-cut protection may currently have capped the
+						-- player's maximum wanted level at zero. Restore that cap
+						-- before asking the game to assign the vault response.
+						if GUARD.hold then
+							GUARD.hold = false
+							nat(N.SET_MAX_WANTED, (type(GUARD.max) == "number" and GUARD.max > 0) and GUARD.max or 5)
+							log_("bank alarm: released zero-star wanted cap for vault response")
+						end
+						nat(N.SET_MAX_WANTED, math.max(5, alarm_wanted))
 						nat(N.SET_WANTED, ped, alarm_wanted)
-						log_(string.format("bank alarm: timer expired inside vault; wanted level raised to %d", alarm_wanted))
+						local applied = tonumber(nat(N.GET_WANTED, ped)) or 0
+						log_(string.format("bank alarm: timer expired inside vault; requested %d wanted stars, game applied %d", alarm_wanted, applied))
 					end
 				end
 				ring(i)
