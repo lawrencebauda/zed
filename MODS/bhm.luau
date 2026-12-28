@@ -29,10 +29,10 @@ local CFG = {
 	pc_radius = 1.2,               -- how close to the security PC you must be to cut the alarm there
 	pc_seconds = 4,                -- hold E this long at the security PC to cut the vault alarm
 	vault_scan_radius = 15.0,      -- cash piles within this distance mark a vault
-	heist_seconds = 15,           -- countdown after the alarm is cut (0 = off); at zero the bank alarm goes off
-	red_zone_seconds = 600,        -- timer ran out while you were outside: how long the red zone stays on the bank
+	heist_seconds = 10,           -- countdown after the alarm is cut (0 = off); at zero the bank alarm goes off
+	red_zone_seconds = 300,        -- timer ran out while you were outside: how long the red zone stays on the bank
 	zone_blinks = 2,               -- how many times the red zone blinks when the timer runs out (0 = no blink)
-	zone_blink_speed = 0.15,       -- BLINK SPEED: seconds for each off and each on; smaller = faster
+	zone_blink_speed = 0.1,       -- BLINK SPEED: seconds for each off and each on; smaller = faster
 	zone_patrol_enabled = true,    -- dispatch native cops toward the bank when the alarm trips
 	civilian_evacuation = true, -- evacuate civilians only after the bank alarm actually trips
 	civilian_evacuation_scan_radius = 55.0, -- radius used to locate nearby ambient peds around each bank
@@ -41,22 +41,22 @@ local CFG = {
 	civilian_evacuation_max_peds = 64, -- per-bank tracking cap
 	civilian_redzone_reentry_block = true, -- repeatedly drive civilians back out while the bank red zone is active
 	civilian_evacuation_reissue_seconds = 2.0, -- reassert flee task if an ambient scenario interrupts it
-	zone_patrol_refresh = 6.0,     -- seconds between police patrol/response dispatches in an active red zone
+	zone_patrol_refresh = 5.0,     -- seconds between police patrol/response dispatches in an active red zone
 	zone_cruisers_max = 3,         -- max active cruiser responses per red zone
-	zone_cruiser_spawn_dist = 85.0, -- distance outside the red zone to spawn responding cruisers
-	zone_cruiser_speed = 38.0, -- urgent response speed in m/s
-	zone_cruiser_driving_style = 786468, -- rushed: ignore red lights and drive around traffic; no law-abiding stop flags
+	zone_cruiser_spawn_dist = 45.0, -- distance outside the red zone to spawn responding cruisers
+	zone_cruiser_speed = 150.0, -- urgent response speed in m/s
+	zone_cruiser_driving_style = 1074528293, -- rushed: ignore red lights and drive around traffic; no law-abiding stop flags
 	-- POLICE CRUISER PARKING (EDIT THESE)
-	zone_parking_radius = 25.0, -- PARKING RADIUS: preferred distance in metres from bank centre to each cruiser's parking node
-	zone_parking_separation = 22.0, -- minimum metres between cruiser parking nodes so units do not share an endpoint
-	zone_arrival_radius = 7.0, -- dismount only when cruiser is within this many metres of its assigned parking node
+	zone_parking_radius = 7.0, -- PARKING RADIUS: preferred distance in metres from bank centre to each cruiser's parking node
+	zone_parking_separation = 15.0, -- minimum metres between cruiser parking nodes so units do not share an endpoint
+	zone_arrival_radius = 10.0, -- dismount only when cruiser is within this many metres of its assigned parking node
 	zone_foot_patrol_refresh = 24.0, -- seconds between foot patrol task refreshes
 	zone_player_engage = true, -- engage wanted players inside this active red zone
 	-- notice shown when time runs out while you are outside the bank
 	cctv_notice = true,            -- false = no notice
 	cctv_notice_title = "Security",
-	cctv_notice_text = "CCTVs are now active.",
-	cctv_notice_seconds = 8,
+	cctv_notice_text = "The police are on their way.",
+	cctv_notice_seconds = 5,
 	-- fade for the mod's own screens (seconds; 0 = instant)
 	fade_in_seconds = 0.25,
 	fade_out_seconds = 0.5,
@@ -83,7 +83,7 @@ local CFG = {
 		key_clash = true,        -- the drill key never counts as a stop key
 	},
 	fix_toggle_key = "F11",          -- turns all fixes on / off while playing ("" = no key)
-	robbery_cooldown_seconds = 600,  -- real seconds before the same vault can be drilled again
+	robbery_cooldown_seconds = 300,  -- real seconds before the same vault can be drilled again
 	load_rewind_seconds = 10,        -- game clock going back more than this (game seconds) = older save loaded
 	load_forward_minutes = 5,        -- clock jumping ahead more than this with a new character = newer save
 	timer_show_radius = 120.0,       -- metres from the bank door where the timer is visible
@@ -3036,7 +3036,7 @@ local function zone_start_bank_route(Z: any, P: any): boolean
 		Z.i, slot, CFG.zone_cruiser_driving_style or 786468, target_x, target_y, target_z,
 		bank_distance, CFG.zone_parking_radius or 25.0, CFG.zone_parking_separation or 22.0, target_h or 0.0))
 	local ok_task, task_err = pcall(vise.native.call, SLOW.N_TASK_VEH_DRIVE[1], SLOW.N_TASK_VEH_DRIVE[2],
-		P.driver, P.vehicle, target_x, target_y, target_z, CFG.zone_cruiser_speed or 38.0, 1, P.vehicle_model, CFG.zone_cruiser_driving_style or 786468, 5.0, -1.0)
+		P.driver, P.vehicle, target_x, target_y, target_z, CFG.zone_cruiser_speed or 55.0, 1, P.vehicle_model, CFG.zone_cruiser_driving_style or 786468, 5.0, -1.0)
 	if not ok_task then
 		log_("[bhm] bank road-node drive task failed: " .. tostring(task_err))
 		P.route_started = false
@@ -3204,7 +3204,7 @@ local function zone_spawn_cruiser(Z: any, player_ped: unknown, step: number): ()
 	-- Spawn points are bank-relative and remain outside the red-zone radius.
 	local angle = (Z.spawn_angle or 0.0) + 2.1
 	Z.spawn_angle = angle
-	local spawn_distance = (Z.r or 25.0) + (CFG.zone_cruiser_spawn_dist or 85.0)
+	local spawn_distance = (Z.r or 25.0) + (CFG.zone_cruiser_spawn_dist or 45.0)
 	local sx, sy, sz = Z.x + math.cos(angle) * spawn_distance, Z.y + math.sin(angle) * spawn_distance, Z.z
 	local heading = angle + math.pi
 	local ok_req, req = pcall(vise.native.call, SLOW.N_CREATE_VEHICLE_TRACKED[1], SLOW.N_CREATE_VEHICLE_TRACKED[2],
@@ -3350,6 +3350,34 @@ function SLOW.zone_make(i: number)
 	Z.spawn_cooldown = 0.0
 	SLOW.heist.zones[i] = Z
 	if SLOW.save_heat then SLOW.save_heat() end
+end
+
+function SLOW.trip_vault_alarm(vi: number, ped: any, x: number, y: number, z: number, quiet: boolean?, from_zone: boolean?): ()
+	local T = SLOW.heist
+	-- Evacuate civilians only when the actual bank alarm trips.
+	-- Runs for both inside-bank and outside-bank timer expiration.
+	SLOW.evac[vi] = nil -- a finished run must not block the next robbery
+	SLOW.evac_start(vi)
+	log_("bank alarm: vault " .. vi)
+	if not quiet then -- quiet: no bank_zone.wav
+		local rv = VAULTS[vi]
+		if rv and rv.door then
+			snd_alarm(rv.door.x, rv.door.y, rv.door.z)
+		else
+			snd_alarm(x, y, z)
+		end
+	end
+	local other = from_zone and SLOW.fixed("no_interference") and next(T.timers) ~= nil and not T.timers[vi]
+	T.timers[vi], T.rung[vi] = nil, true
+	if not other then
+		T.focus = vi
+		T.fires[vi] = 1.2 -- wait for the alarm blocker to switch off
+	end
+	S.alarm_off[vi] = nil
+	if not T.zones[vi] and not T.responses[vi] then
+		SLOW.response_make(vi)
+	end
+	save_state()
 end
 
 if UI then
@@ -4531,6 +4559,10 @@ vise.on_tick(function(dt: number)
 				snd_loop(SND.cur)
 			end
 			shake_drill(MG.jam <= 0)
+			if S.progress >= 0.05 and not S.alarm_off[S.vault] and not SLOW.heist.rung[S.vault] then
+				SLOW.trip_vault_alarm(S.vault, ped, x, y, z, false, false)
+				ACQ.tell(TEXT.vault_alarm, nil, true, TEXT.vault_alarm_long)
+			end
 			if S.progress >= 1.0 then open_vault(ped, S.vault) end
 		elseif (key_name(CFG.key_drill) or pad_down(CFG.pad_drill)) then
 			S.progress = math.min(1.0, S.progress + (dt or 0) / CFG.drill_seconds)
@@ -4549,6 +4581,10 @@ vise.on_tick(function(dt: number)
 						log_("drill anim: restarted " .. ANIM_STATE.clip)
 					end
 				end
+			end
+			if S.progress >= 0.05 and not S.alarm_off[S.vault] and not SLOW.heist.rung[S.vault] then
+				SLOW.trip_vault_alarm(S.vault, ped, x, y, z, false, false)
+				ACQ.tell(TEXT.vault_alarm, nil, true, TEXT.vault_alarm_long)
 			end
 			if S.progress >= 1.0 then open_vault(ped, S.vault) end
 		else
@@ -4741,27 +4777,7 @@ vise.on_tick(function(dt: number)
 		end
 
 		local function ring(i: number, quiet: boolean?, from_zone: boolean?)
-			-- Evacuate civilians only when the actual bank alarm trips.
-			-- Runs for both inside-bank and outside-bank timer expiration.
-			SLOW.evac[i] = nil -- a finished run must not block the next robbery
-			SLOW.evac_start(i)
-			log_("bank alarm: vault " .. i)
-			if not quiet then -- quiet: no bank_zone.wav
-				local rv = VAULTS[i]
-				if rv and rv.door then
-					snd_alarm(rv.door.x, rv.door.y, rv.door.z)
-				else
-					snd_alarm(x, y, z)
-				end
-			end
-			local other = from_zone and SLOW.fixed("no_interference") and next(T.timers) ~= nil and not T.timers[i]
-			T.timers[i], T.rung[i] = nil, true
-			if not other then
-				T.focus = i
-				T.fires[i] = 1.2 -- wait for the alarm blocker to switch off
-			end
-			S.alarm_off[i] = nil
-			save_state()
+			SLOW.trip_vault_alarm(i, ped, x, y, z, quiet, from_zone)
 		end
 
 		local inside = bv ~= nil and SLOW.in_bank(bv, x, y, z)
