@@ -2873,8 +2873,8 @@ vise.on_tick(function(_dt: number)
 				local ok, err = pcall(vise.native.call, N.TASK_GUARD_CURRENT_POSITION[1], N.TASK_GUARD_CURRENT_POSITION[2],
 					item.ped, 8.0, 20.0, true)
 				if ok then
-					log_(string.format("bank panic: %s reached individual defensive position at bank %s",
-						item.security and "securityguardbank" or "native NPC", tostring(item.bank)))
+					log_(string.format("bank panic: response officer reached individual defensive position at bank %s",
+						tostring(item.bank)))
 				else
 					log_("bank panic: could not set defensive hold at bank " .. tostring(item.bank) .. ": " .. tostring(err))
 				end
@@ -2884,7 +2884,7 @@ vise.on_tick(function(_dt: number)
 		end
 	end
 	if processed > 0 and queue_head > #queue and #arrivals == 0 then
-		log_(string.format("bank panic: %d interior NPC(s) assigned individual defensive positions; no flee tasks issued", SLOW.panic_total))
+		log_(string.format("bank panic: response queue drained; %d interior NPC(s) processed", SLOW.panic_total))
 	end
 end)
 
