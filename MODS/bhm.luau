@@ -2,7 +2,7 @@
 -- Copyright (c) 2026 the Bank Heist Mod authors. MIT License (see LICENSE). Needs VISE 0.6.0; the vault alarm hook is bhm-alarm-guard.asi.
 
 local RELEASE = true
-local MOD_VERSION = "1.0.15"
+local MOD_VERSION = "1.0.16"
 
 local CFG = {
 	dev_keys = false, -- Ctrl+Numpad set-up keys and Ctrl+arrow drill nudges (for mapping)
@@ -2626,6 +2626,8 @@ SLOW.N_TASK_LEAVE_ANY_VEHICLE = { "TASK::TASK_LEAVE_ANY_VEHICLE", "h,i32,i32->" 
 SLOW.N_TASK_WANDER_IN_AREA = { "TASK::TASK_WANDER_IN_AREA", "h,v3,f32,f32,f32,b->" }
 SLOW.N_TASK_COMBAT_PED = { "TASK::TASK_COMBAT_PED", "h,h,i32,i32,i32,i32->" }
 SLOW.N_SET_PED_INTO_VEH = { "PED::SET_PED_INTO_VEHICLE", "h,h,i32->" }
+SLOW.N_GET_PED_IN_VEHICLE_SEAT = { "VEHICLE::GET_PED_IN_VEHICLE_SEAT", "h,i32->h" }
+SLOW.N_DELETE_PED = { "PED::DELETE_PED", "h->" }
 SLOW.N_SET_ENTITY_VISIBLE = { "ENTITY::SET_ENTITY_VISIBLE", "h,b->" }
 -- GTA VI native's final parameter is an integer (0), not a Lua boolean.
 SLOW.N_GET_CLOSEST_VEHICLE_NODE = { "PATH::GET_CLOSEST_VEHICLE_NODE_WITH_HEADING", "v3,buf,buf,i32,f32,i32->b" }
@@ -2670,6 +2672,29 @@ local function zone_entity_exists(ent: any): boolean
 	if ent == nil then return false end
 	local ok, exists = pcall(nat, N.ENTITY_EXISTS, ent)
 	return ok and exists == true
+end
+
+-- The responder cruiser must carry exactly one BHM officer (the driver).
+-- Some vehicle/preset/population combinations can leave an additional ped in
+-- a passenger seat. Remove every other occupant immediately after seating.
+local function zone_clear_extra_cruiser_occupants(vehicle: any, driver: any): number
+	if not zone_entity_exists(vehicle) then return 0 end
+	local removed = 0
+	for seat = -1, 3 do
+		local ok_seat, occupant = pcall(vise.native.call,
+			SLOW.N_GET_PED_IN_VEHICLE_SEAT[1], SLOW.N_GET_PED_IN_VEHICLE_SEAT[2], vehicle, seat)
+		if ok_seat and occupant ~= nil and occupant ~= driver and zone_entity_exists(occupant) then
+			local ok_delete, delete_err = pcall(vise.native.call,
+				SLOW.N_DELETE_PED[1], SLOW.N_DELETE_PED[2], occupant)
+			if ok_delete then
+				removed += 1
+				log_(string.format("[bhm] removed unexpected cruiser occupant bank seat=%d", seat))
+			else
+				log_("[bhm] could not remove unexpected cruiser occupant seat=" .. tostring(seat) .. ": " .. tostring(delete_err))
+			end
+		end
+	end
+	return removed
 end
 
 local function tracked_release(req: any): ()
@@ -2988,6 +3013,7 @@ local function zone_spawn_cruiser(Z: any, player_ped: unknown, step: number): ()
 				if not ok_visible then log_("[bhm] officer visibility call failed: " .. tostring(visible_err)) end
 				pcall(vise.native.call, SLOW.N_SET_PED_INTO_VEH[1], SLOW.N_SET_PED_INTO_VEH[2], P.driver, P.vehicle, -1)
 				pcall(vise.native.call, SLOW.N_SET_ENTITY_VISIBLE[1], SLOW.N_SET_ENTITY_VISIBLE[2], P.driver, true)
+				zone_clear_extra_cruiser_occupants(P.vehicle, P.driver)
 				-- Reassert emergency state after seating the driver; GTA VI keeps it on the vehicle.
 				pcall(vise.native.call, SLOW.N_MUTE_SIRENS[1], SLOW.N_MUTE_SIRENS[2], P.vehicle, false)
 				pcall(vise.native.call, SLOW.N_SET_SPECIAL_LIGHTS[1], SLOW.N_SET_SPECIAL_LIGHTS[2], P.vehicle, true)
