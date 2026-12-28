@@ -693,7 +693,12 @@ function Draw.hook_overlay()
         local list = state.overlay
         for i = 1, #list do
             local p = list[i]
-            if p[1] == "rect" then
+            if p[1] == "sprite" then
+                -- Textured images use the game's sprite renderer even when the
+                -- general UI backend is the overlay, preserving heading rotation.
+                pcall(ncall, GAME.native, GAME.sig, p[2], p[3], p[4], p[5], p[6], p[7],
+                    p[8], p[9], p[10], p[11], p[12], p[13], p[14], p[15], p[16])
+            elseif p[1] == "rect" then
                 vise.ui.draw_rect(p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10])
             elseif p[1] == "text" then
                 vise.ui.draw_text(p[2], p[3], p[4], p[5], p[6], p[7], p[8])
@@ -954,7 +959,18 @@ local function piece(key: string, hash: number, x: number, y: number, w: number,
             and drawable(u2) and drawable(v2)) then
             return
         end
-        if kind == "icon" and Text ~= Kit and vise.ui.draw_game_atlas ~= nil then
+        if kind == "image" and native_ready() and vise.joaat ~= nil then
+            -- Custom pictures are loaded as game texture dictionaries. Draw
+            -- them through the native sprite path with their original UVs and
+            -- heading, rather than degrading them to an unrotated overlay rect.
+            local nw, nh = w / state.width, h / UI_H
+            local nx, ny = x / state.width + nw / 2, y / UI_H + nh / 2
+            table.insert(state.overlay, {
+                "sprite", key, hash, nx, ny, nw, nh, math.rad(heading or 0),
+                math.floor(r + 0.5), math.floor(g + 0.5), math.floor(b + 0.5),
+                math.floor(a * 255 + 0.5), u1, v1, u2, v2
+            })
+        elseif kind == "icon" and Text ~= Kit and vise.ui.draw_game_atlas ~= nil then
             table.insert(state.overlay, { "atlas", px, py, pw, ph, r / 255, g / 255, b / 255, a, u1, v1, u2, v2 })
         else
             table.insert(state.overlay, { "rect", px, py, pw, ph, r / 255, g / 255, b / 255, a, 0 })
