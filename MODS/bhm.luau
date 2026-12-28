@@ -2557,6 +2557,7 @@ SLOW.panic_queue = SLOW.panic_queue or {}
 SLOW.panic_total = SLOW.panic_total or 0
 SLOW.panic_arrivals = SLOW.panic_arrivals or {}
 SLOW.panic_civilians = SLOW.panic_civilians or {}
+SLOW.panic_pending = SLOW.panic_pending or {}
 SLOW.panic_sweep_t = SLOW.panic_sweep_t or 0.0
 -- The ped-list model name for bank security is "securityguardbank".
 -- Resolve it through VISE's JOAAT helper so the model check is exact.
@@ -4819,6 +4820,7 @@ vise.on_tick(function(dt: number)
 			and S.alarm_off[bvi] and not T.seen[bvi] and not T.rung[bvi] and not T.timers[bvi] and SLOW.in_bank(bv, x, y, z) then
 			T.timers[bvi], T.focus, T.seen[bvi] = CFG.heist_seconds, bvi, true
 			SLOW.panic_started[bvi] = nil
+			SLOW.panic_pending[bvi] = nil
 		end
 
 		local function ring(i: number, quiet: boolean?, from_zone: boolean?)
@@ -4857,6 +4859,10 @@ vise.on_tick(function(dt: number)
 				local outside = not SLOW.in_bank(v, x, y, z)
 				if outside then
 					SLOW.zone_make(i)
+					-- Evacuation is pending only after the heist timer expires outside
+					-- the bank. It is released later, only after the player leaves
+					-- the actual red-zone radius.
+					if SLOW.heist.zones[i] then SLOW.panic_pending[i] = true end
 					SLOW.cctv_notice()
 				end
 				ring(i)
@@ -4900,7 +4906,8 @@ vise.on_tick(function(dt: number)
 							local site = nat(N.NEAREST_SITE, zv.door.x, zv.door.y, zv.door.z, 60.0, false, false)
 							if type(site) == "number" and site ~= 0 then
 								nat(SLOW.N_TRIGGER_ALARM, site)
-								SLOW.panic_bank_npcs(Z.i, zv)
+								-- Do not evacuate or reposition bank NPCs on alarm activation.
+								-- NPC response waits for timer expiry + player outside red zone.
 								-- Alarm activation alone must NOT request wanted-level police response.
 								-- The existing red-zone entry check below is the sole trigger.
 								log_("[bhm] native bank alarm activated; wanted response deferred until red-zone entry")
@@ -4913,6 +4920,14 @@ vise.on_tick(function(dt: number)
 				local within = math.sqrt((x - Z.x) ^ 2 + (y - Z.y) ^ 2) <= Z.r
 				if not within then
 					Z.armed = true -- someone already inside the circle at zero has to leave it first
+					if SLOW.panic_pending[Z.i] then
+						local bank = VAULTS[Z.i]
+						if bank then
+							SLOW.panic_pending[Z.i] = nil
+							SLOW.panic_bank_npcs(Z.i, bank)
+							log_(string.format("bank NPC response: timer expired and player exited red zone; evacuation/defensive hold started at bank %d", Z.i))
+						end
+					end
 				elseif Z.armed then
 					Z.armed = false
 					-- first entry or re-entry with wanted level below target raises wanted level
@@ -4935,7 +4950,7 @@ vise.on_tick(function(dt: number)
 				if type(site) == "number" and site ~= 0 then
 					T.fires[i] = nil
 					nat(SLOW.N_TRIGGER_ALARM, site)
-					SLOW.panic_bank_npcs(i, v)
+					-- Native alarm activation alone does not start NPC evacuation.
 						-- Native alarm is independent of wanted response. The existing
 						-- red-zone entry check is the only place that raises wanted level.
 						log_(string.format("bank alarm: triggered site 0x%08X; wanted response deferred until red-zone entry", site))
