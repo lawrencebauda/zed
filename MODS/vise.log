@@ -13,7 +13,7 @@
 [INFO] VISE::_SET_UPDATE_REMINDER ready
 [INFO] phone comms: notifications, sms, and calls registered
 [INFO] live native handler verification: verified=6829, skipped=0
-[INFO] profile code patterns searched 95 MiB of code (1 readable runs) in 584 ms
+[INFO] profile code patterns searched 95 MiB of code (1 readable runs) in 575 ms
 [INFO] save blob installed (story saves carry the scripts' blobs)
 [INFO] vehicle search guard installed (a vehicle without all its parts counts as one that does not fit)
 [INFO] IS_PED_ON_FOOT component guard installed
@@ -26,7 +26,7 @@
 [INFO] VISE::_GET_OUTFIT_COLLECTION_ITEM ready (found by the profile's code patterns)
 [INFO] VISE::_CREATE_VEHICLE ready (found by the profile's code patterns)
 [INFO] VISE::_SET_TIMECYCLE_VAR_OVERRIDE, VISE::_CLEAR_TIMECYCLE_VAR_OVERRIDE and VISE::_GET_TIMECYCLE_VAR ready (found by the profile's code patterns)
-[INFO] the host redirects the title's TLS loads: its thread block is TLS slot 20
+[INFO] the host redirects the title's TLS loads: its thread block is TLS slot 21
 [INFO] VISE::_CREATE_PED ready (PED::_CREATE_PED_OUTFIT)
 [INFO] VISE::_CREATE_OBJECT ready (OBJECT::CREATE_OBJECT_NO_OFFSET)
 [INFO] VISE::_GIVE_ITEM_TO_PED ready (WEAPON::_GIVE_WEAPON_TO_PED_WITH_OPTIONS)
@@ -131,7 +131,7 @@
 [INFO] [vise-vfs] initial scan: 244 loose override(s) across 3 mount(s) [fonts:/, kerosene:/, rpf:/] (514926 KB)
 [INFO] [vise-vfs] patch scan: 0 file(s), 0 target(s), 0 conflict(s), 0 binary-skip(s)
 [INFO] [vise-vfs] initial stream scan: 0 stream asset(s) (0 KB, ignored=1)
-[INFO] [vise-vfs] startup_ms=132 tick=0 device check installed: hooked rage::fiDevice::GetDevice (RVA 0x00968480 -> body 0x00968490)
+[INFO] [vise-vfs] startup_ms=101 tick=0 device check installed: hooked rage::fiDevice::GetDevice (RVA 0x00968480 -> body 0x00968490)
 [INFO] [vise-vfs] hooked rage::fiDevice::GetDevice (RVA 0x00968480 -> body 0x00968490)
 [INFO] [vise-vfs] standby: 0 stream assets (RawStreamer hook stays unpatched until Rescan)
 [INFO] [vise-vfs] registered submenu inside vise-menu Extensions
@@ -164,7 +164,7 @@
 [INFO] controller: no PlayStation controller found yet (keeps looking)
 [WARN] game ui picture: loaded 'C:\GAMES\Grand Theft Auto VI\VODKA\scripts\gta6-custom-radio-logo\logo.jpg' as 'gta6cr_logo' 256x256 key=0x42AC288AB66BC91B
 [WARN] game ui picture: decoded first=#43145CFF checksum=0x6D498ACE (262144 bytes)
-[INFO] [vise-menu] live tick active: ped=(0xD79F8310D00CC18D,0x200016B3286EB) pos=(1556.2,-22.9,2.6) clock=13:49 base=0x7FF9364F0000 weathers=168
+[INFO] [vise-menu] live tick active: ped=(0x8D3378FF10C0FC24,0x200016B32884A) pos=(1556.2,-22.9,2.6) clock=13:49 base=0x7FF9364F0000 weathers=168
 [INFO] [vise-textures] vise-textures 0.1.0 loaded (GTA VI 1.0.2.1 / VISE)
 [INFO] [vise-textures] textures folder: C:\GAMES\Grand Theft Auto VI\VODKA\mods\textures (0 .dgtex file(s))
 [INFO] [vise-textures] standby: no .dgtex texture files in mods/textures or packages (nothing hooked)
@@ -187,9 +187,8 @@
 [INFO] [ViceHook] [Kerosene] keyboard: with the menu open only its keys (arrows, numpad, Enter, Backspace, F4) are kept from the game, WASD and the rest still reach it: 9 keyboard import(s) of vodka.exe
 [INFO] [ViceHook] [Kerosene] pads: the layer's XInput (3 import(s)) passes through, ready to show a pad it doesn't read as an Xbox pad
 [INFO] [ViceHook] [Kerosene] pads: the layer loaded SDL3.dll, which reads DualShock 4, DualSense and Switch Pro pads. It reads these itself, so Kerosene never shows them to it as an Xbox pad: DualShock 4, DualSense, Switch Pro controller
-[INFO] [ViceHook] [Kerosene] input: key messages of window 0000000000840E72 seen by Kerosene (the menu's quick taps; kept from the game and other mods only while typing), in front of vodka.exe's
 [INFO] [ViceHook] [Kerosene] model check calibrated for vehicles
-[INFO] [ViceHook] [Kerosene] world list: 1 people, read in 0.6 ms (again after 0.25 s)
+[INFO] [ViceHook] [Kerosene] world list: 1 people, read in 0.4 ms (again after 0.25 s)
 [INFO] [ViceHook] [Kerosene] bodyshape: bound (image 7FF9364F0000)
 [INFO] [ViceHook] [Kerosene] addons: the game's events from Kerosene's own watch; ViceHook's event bus: events out, and in (missions, plugins and Lua mods) while an addon asks
 [INFO] overlay: game picture 3840x2160, game window 2560x1440
@@ -205,47 +204,47 @@
 [INFO] text: template text at +08 (UTF-8): "Thrillbilly Mud Club Radio"
 [INFO] text: Custom label F60CF1EA now reads "SPOTIFY"
 [INFO] custom-radio: Custom text label check: exists
-[INFO] wheel: obj d0e4ef280 count 141 wheel 22
-[INFO] wheel: tpl +000: b09300310d000000 0e00000000000000 2000000005000000 d09300310d000000
-[INFO] wheel: tpl +020: f06d807f0e000000 6058827f0e000000 880a867f0e000000 601a867f0e000000
-[INFO] wheel: tpl +040: 2035867f0e000000 5b7db1ecbcf13a88 0100000000000000 0100000001000000
-[INFO] wheel: tpl +060: 0000000000ff0000 0000803f0000803f 0000000000000000 0000000000000000
-[INFO] wheel: tpl +080: 1ed610a0c15e5588 0100000000000000 0100000001000000 0000000000ff0000
-[INFO] wheel: tpl +0A0: 0000803f0000803f 0000000000000000 0000000000000000 9a342ae6a7869088
-[INFO] wheel: tpl +0C0: 0300000000000000 0200000001000000 0100000000ff0000 0000003f0000803f
-[INFO] wheel: tpl +0E0: 0000000000000000 0000000000000000 441cde27ca689188 0f00000000000000
-[INFO] wheel: tpl +100: 0200000002000000 0100000001ff0000 0000003f0000003f 0000000000000000
+[INFO] wheel: obj d0da12990 count 141 wheel 22
+[INFO] wheel: tpl +000: c0c06d300d000000 0e00000000000000 2000000004000000 e0c06d300d000000
+[INFO] wheel: tpl +020: 706d807f0e000000 3054827f0e000000 501c867f0e000000 c030867f0e000000
+[INFO] wheel: tpl +040: 8080808080808080 8080808080808080 020c000000000000 0000000000000000
+[INFO] wheel: tpl +060: 0000000000000000 0000000000000000 97fdb3df00000000 0000000000000000
+[INFO] wheel: tpl +080: 0000000000000000 0000000000000000 8080808080808080 8080808080808080
+[INFO] wheel: tpl +0A0: 020b000000000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +0C0: 0000000000000000 0000000000000000 ed2ac21000000000 0000000000000000
+[INFO] wheel: tpl +0E0: 8080808080808080 8080808080808080 800a000000000000 0000000000000000
+[INFO] wheel: tpl +100: 4e3a8a9300000000 0000000000000000 0000000000000000 0000000000000000
 [INFO] wheel: tpl +120: 0a0000000a000000 0000000000000000 55bb688d64e5bf95 7aadb47ca22c9c1d
 [INFO] wheel: tpl +140: 7badb47cbc2c9c1d 69adb47ca52c9c1d 2faeb08dd9d0f926 00000000ffffffff
-[INFO] wheel: tpl +160: 7f00000000000000 0000000000000000 04000000e8030000 0000000000000000
-[INFO] wheel: tpl +180: 0000000000000000 0100000000000000 489500310d000000 e7cfdccc61c83e89
-[INFO] wheel: tpl +1A0: 0700000000000000 0000000000000000 0000000000000000 0000000000000000
-[INFO] wheel: tpl +1C0: 2400000000000000 0000000000000000 1f8091c7146c4389 0300000000000000
-[INFO] wheel: tpl +1E0: 0200000001000000 0100000000ff0000 0000003f0000803f 0000000000000000
-[INFO] wheel: tpl +200: 0000000000000000 e90cade4ee085389 0f00000000000000 0200000002000000
-[INFO] wheel: tpl +220: 0100000001000000 0000003f0000003f 0000000000000000 0000000000000000
-[INFO] wheel: tpl +240: 1b2d7ce6dd4a7e89 0100000000000000 0100000001000000 ffffffff00000000
-[INFO] wheel: tpl +260: 0100000000000000 209600310d000000 0000000000000000 eb8c27943fe49989
+[INFO] wheel: tpl +160: 7f00000000000000 0000000000000000 00000000e8030000 0000000000000000
+[INFO] wheel: tpl +180: 0000000000000000 0100000000000000 58c26d300d000000 0000000000000000
+[INFO] wheel: tpl +1A0: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +1C0: 2400000000000000 0000000000000000 8080808080808080 8080808080808080
+[INFO] wheel: tpl +1E0: c206000000000000 0000000000000000 9136167200000000 0000000000000000
+[INFO] wheel: tpl +200: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +220: 8080808080808080 8080808080808080 820c000000000000 0000000000000000
+[INFO] wheel: tpl +240: 0000000000000000 0000000000000000 1be59acc00000000 ffffffff00000000
+[INFO] wheel: tpl +260: 0100000000000000 30c36d300d000000 8080808080808080 8080808080808080
 [INFO] wheel: tpl +280: 0000000000000000 0000000000000000 0000000000000000 2400000000000000
-[INFO] wheel: tpl +2A0: 0000000000000000 0000000000000000 65346e37121ee889 0f00000000000000
-[INFO] wheel: tpl +2C0: 0200000002000000 0100000001ff0000 0000003f0000003f 0000000000000000
-[INFO] wheel: tpl +2E0: 0000000000000000 02e0ba8b7803ee89 0100000000000000 0100000001000000
-[INFO] wheel: tpl +300: 0000000000ff0000 0000803f0000803f 0000000000000000 0000000000000000
-[INFO] wheel: tpl +320: 251f05ecdca1f189 0f00000000000000 ffffffff00000000 0000000001ff0000
+[INFO] wheel: tpl +2A0: 0000000000000000 0000000000000000 98aed81900000000 0000000000000000
+[INFO] wheel: tpl +2C0: b0ad000b00000000 0000000000000000 0800000000000000 0000000000000000
+[INFO] wheel: tpl +2E0: 8080808080808080 8080808080808080 4406000000000000 0000000000000000
+[INFO] wheel: tpl +300: 0000000000000000 0000000000000000 c160377d00000000 0000000000000000
+[INFO] wheel: tpl +320: 0000000000000000 0000000000000000 ffffffff00000000 0000000080808080
 [INFO] wheel: tpl +340: 7f00000000000000 7f00000000000000 0000000000000000 0000000000000000
-[INFO] wheel: tpl +360: 80c8e30d0d000000 0000000000000000 0000000000000000 f401e40d0d000000
-[INFO] wheel: tpl +380: 7879e20d0d000000 0000000000000000 0000000000000000 a39999999999d93f
-[INFO] wheel: tpl +3A0: 000000000000f0bf 0000000000000000 0000000000000000 e02350300d000000
-[INFO] wheel: tpl +3C0: 0b00000000000000 07000000445c1a01 f026a5300d000000 1d00000000000000
-[INFO] wheel: tpl +3E0: 1300000000ff0001 0000000000000000 0000000000000000 0000000000000000
-[INFO] wheel: tpl +400: 00000000a649408a 0000000000000000 0000000002000000 0000000000000000
-[INFO] wheel: tpl +420: 000000000000003f 0000000000000000 0000000000000000 0000000000000000
-[INFO] wheel: tpl +440: 0000000000000000 0000000000000000 0000000002ff0000 0000000000000000
-[INFO] wheel: tpl +460: 0000000000000000 0000000000000000 00000000c3844e8a 0000000000000000
-[INFO] wheel: tpl +480: 0000000001000000 0000000000000000 000000000000803f 0000000000000000
+[INFO] wheel: tpl +360: 203cca0d0d000000 0000000000000000 0000000000000000 9475ca0d0d000000
+[INFO] wheel: tpl +380: 18edc80d0d000000 0000000000000000 0000000000000000 ec174b7eb1e4d73f
+[INFO] wheel: tpl +3A0: 000000000000f0bf 0000000000000000 0000000000000000 200e45300d000000
+[INFO] wheel: tpl +3C0: 0b00000000000000 0700000000000001 100098300d000000 1d00000000000000
+[INFO] wheel: tpl +3E0: 1300000000000001 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +400: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +420: 0000000080808080 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +440: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +460: 0000000000000000 0000000000000000 0000000080808080 0000000000000000
+[INFO] wheel: tpl +480: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
 [INFO] wheel: tpl +4A0: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
-[INFO] wheel: tpl +4C0: 0000000000ff0000 0000000000000000 0000000000000000 0000000000000000
-[INFO] wheel: tpl +4E0: 000000004c75818a 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +4C0: 0000000080808080 0000000000000000 0000000000000000 0000000000000000
+[INFO] wheel: tpl +4E0: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
 [INFO] wheel: tpl +500: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
 [INFO] wheel: tpl +520: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
 [INFO] wheel: tpl +540: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
@@ -254,22 +253,22 @@
 [INFO] wheel: tpl +5A0: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
 [INFO] wheel: tpl +5C0: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
 [INFO] wheel: tpl +5E0: 0000000000000000 0000000000000000 0000000000000000 0000000000000000
-[INFO] wheel: tpl +600: 0000000007000000 0000000000000000 0700000000000000 fa847e61ffffffff
+[INFO] wheel: tpl +600: 0000000007000000 0000000000000000 0700000000000000 e9e9a16cffffffff
 [INFO] wheel: tpl +620: 000000002deebd43 0000000000000000 0000000000000000 0000000000000000
 [INFO] wheel: tpl +640: 20bcbe4c0000803f ffffffff00000100 0000000100000000 0000000000000000
-[INFO] wheel: tpl +660: 109a003160060000 7006000046f70104 209a00310d000000 1100000000000000
+[INFO] wheel: tpl +660: 20c76d3060060000 7006000000000104 30c76d300d000000 1100000000000000
 [INFO] wheel: long show: Custom plays station 914C61B6's track list (11 entries)
 [INFO] wheel: tpl-asset +000: 1002a0aaaa000000 352808f2d0070000 000000007a222000 b0282000b1282000
 [INFO] wheel: tpl-asset +020: 7f28200042282000 43282000ffffffff db27200000000000 0600000007000000
 [INFO] wheel: tpl-asset +040: b2282000ffffffff 04000000b3282000 ffffffff04000000 b4282000ffffffff
 [INFO] wheel: tpl-asset +060: 00000000b5282000 ffffffff00000000 b6282000ffffffff 00000000b7282000
-[INFO] wheel: clone 0000025EC3030000 (F60CF1EA) from template d310093b0 (4 self-pointers rebased, asset 224 bytes)
+[INFO] wheel: clone 0000015056660000 (F60CF1EA) from template d306dc0c0 (4 self-pointers rebased, asset 224 bytes)
 [INFO] world mix: Custom has no genre of its own (world_genre=any): world_share decides how often
 [INFO] wheel: Custom added to the wheel at slot 22 (wheel now 23, total 142)
-[INFO] wheel: obj +000: 0000000017000000 0000000000000000 0000000000000000 0100010104000000
-[INFO] wheel: obj +020: e08491300d000000 0000000004000000 309891300d000000 0100000004000000
-[INFO] wheel: ui table d308a2e30 count 24 capacity 24
-[INFO] wheel: ui table moved to 0000025EC3040000 with a F60CF1EA record (label F60CF1EA) ok
+[INFO] wheel: obj +000: 0000000017000000 0000000000000000 0000000000000000 0100010101000000
+[INFO] wheel: obj +020: 70466d300d000000 0000000001000000 c0596d300d000000 0100000001000000
+[INFO] wheel: ui table d30bbba20 count 24 capacity 24
+[INFO] wheel: ui table moved to 0000015056670000 with a F60CF1EA record (label F60CF1EA) ok
 [INFO] spotify: follow car radio power OFF (parked fade)
 [INFO] custom-radio: on foot, no car radio to restore; the restore wait is over
 [INFO] radio HUD: for VISE's overlay: body font ready, heading font ready, 41 button pictures
@@ -279,7 +278,6 @@
 [INFO] radio HUD: renderer=window
 [INFO] native radio: Custom gets its own shuffle bag (18 slots)
 [INFO] native radio: Custom gets its own track table
-[INFO] script-thread bridge locked onto rich scrProgram=0x0000000EE0E00000 (script_hash=0x5B5EEFFE, ped_task=true, obj_task=true, veh_task=true, ranges=2)
 [INFO] [bhm] controller: connected=false backend=none type=none name=nil
 [INFO] [bhm] Bank Heist Mod v1.0.15 loaded (public build). 8 vault(s).
 [WARN] game ui atlas: the font file was read when the game opened its archive at start-up
@@ -289,75 +287,62 @@
 [INFO] ui_kit: atlas lib/ui_kit_atlas.png loaded as 0xBBA10EB7CA441936, in its dictionary: true
 [INFO] ui_kit: drawing with game (game sprites)
 [INFO] open_access: V1 loaded (733 places, 1745 interiors; on: weapons=false doors=false places=false). VISE menu > Extensions > Open Access
-[WARN] perf hitch: severe 190577us top vise-luau 190198us
+[WARN] perf hitch: severe 60274us top vise-luau 60071us
+[INFO] script-thread bridge locked onto rich scrProgram=0x0000000EE0E00000 (script_hash=0x5B5EEFFE, ped_task=true, obj_task=true, veh_task=true, ranges=2)
 [INFO] [ViceHook] [Kerosene] model check calibrated for peds
-[INFO] [ViceHook] overlay: ready on ViceHookOverlay over 0000000000840E72 (no recent DX12 HUD callback)
 [INFO] [bhm] controller: connected=true backend=gameinput type=generic name=GameInput Controller
-[INFO] radios: radio object 000200246B3286F0: off (station 00000000)
-[WARN] game ui atlas: built 2048x1024 from the game's files: 8 fonts, 976 glyphs, 39 icons, 15 shapes in 843 ms
+[INFO] radios: radio object 0002002D6B32884E: off (station 00000000)
+[WARN] game ui atlas: built 2048x1024 from the game's files: 8 fonts, 976 glyphs, 39 icons, 15 shapes in 990 ms
 [INFO] ui_kit: text and buttons now in the game's own font and icons (0x600655CEC00C9C6C)
-[INFO] radios: radio object 0002006A6B3286F0: off (station 00000000)
+[INFO] radios: radio object 000200C16B32884F: off (station 00000000)
 [INFO] DX12 ImGui overlay installed (Insert toggle yielded to vise-menu.asi)
 [INFO] radio HUD: VISE overlay bound (HUD callback)
 [INFO] radio HUD: renderer=VISE
-[INFO] [ViceHook] overlay: ready on DX12 HUD for 0000000000840E72 (no separate ViceHookOverlay window)
-[INFO] bar: watching the swap chain's size (VISE's overlay draws in it)
 [INFO] [ViceHook] [Kerosene] weapons: 130 of 130 catalog weapons are weapons in this build, 130 unique variants
+[INFO] bar: watching the swap chain's size (VISE's overlay draws in it)
+[INFO] native radio: no script ticks while paused (VISE 0.6); the settings page runs from the overlay's frames
 [INFO] [ViceHook] [Kerosene] remember: player.God Mode = 1
 [INFO] [ViceHook] [Kerosene] remember: npc_inspector.Scan Radius = 5
 [INFO] [ViceHook] [Kerosene] remember: 2 option(s) restored
 [INFO] [ViceHook] [Kerosene] Restored 2 options from last time (Settings > Remember Options)
-[INFO] native radio: no script ticks while paused (VISE 0.6); the settings page runs from the overlay's frames
-[INFO] radios: radio object 0002031E6B3286F6: off (station 00000000)
-[INFO] script ticks: 441 in the last 10 s (44.1 Hz, every game frame); 812 game script contexts passed over (no resource container)
-[INFO] [ViceHook] [Kerosene] world list: 526 vehicles, read in 0.6 ms (again after 0.25 s)
+[INFO] radios: radio object 0002032B6B328853: off (station 00000000)
+[INFO] script ticks: 495 in the last 10 s (49.5 Hz, every game frame); 746 game script contexts passed over (no resource container)
+[INFO] [ViceHook] [Kerosene] world list: 548 vehicles, read in 1.0 ms (again after 0.25 s)
+[INFO] vise-menu: using a native DirectComposition surface for the D3D11 overlay
+[WARN] [ViceHook] slow tick (us) extended 13 raster 13106 focus/scripts 3 keyboard 81 pad 82 flow/HUD 1
+[INFO] [ViceHook] [Kerosene] input: key messages of window 00000000003D0CB4 seen by Kerosene (the menu's quick taps; kept from the game and other mods only while typing), in front of vise_core.dll's
+[INFO] [ViceHook] overlay: ready on DX12 HUD for 00000000003D0CB4 (no separate ViceHookOverlay window)
 [INFO] [ViceHook] [Kerosene] failsafe: Lucia's restore point unchanged: 50 pieces (head, body ok)
-[WARN] [ViceHook] slow tick (us) extended 11 raster 3 focus/scripts 3 keyboard 79696 pad 339 flow/HUD 1
-[WARN] perf hitch: severe 80753us top vise-compat-vicehook 80079us
-[INFO] ui_kit: last 600 ticks: 8 game frames without a tick, most pieces in a frame 44, dropped at most 0
-[INFO] native radio: Custom's track starts (sound 002FFE96)
-[INFO] native radio: Custom's track starts (sound 002FFE96)
-[INFO] native radio: Custom's track starts (sound 002FFE96)
-[INFO] native radio: Custom's track starts (sound 002FFE96)
-[INFO] native radio: Custom's voice plays your music (song FF7E, buffer 0)
-[INFO] native radio: Custom's voice playing
-[INFO] radios: a radio object is gone
-[INFO] [ViceHook] [Kerosene] camera rotations are radians
-[INFO] native radio: a voice of station buffer 0 has waited 2 s for music (0.00 s ready)
-[INFO] [ViceHook] [Kerosene] keybinds: Home -> yasmani > Teleport Here (not in the menu now)
-[INFO] [ViceHook] [Kerosene] Home: yasmani > Teleport Here isn't in the menu now
 [INFO] [ViceHook] [Kerosene] xmas: the holiday banner's pictures loaded
 [INFO] [ViceHook] [Kerosene] banner.png loaded
-[INFO] [ViceHook] [Kerosene] keyboard check (menu open, W held): the layer's GetAsyncKeyState says down; Windows' (through ViceHook) down; the game's keyboard reading: W 0x73; the game's pad: buttons 0x0000, LT 0.00, RT 0.00, left stick 0.00 1.00
 [INFO] [ViceHook] [Kerosene] the game's Pricedown isn't available, so titles use the menu's font: game SDF atlas overlay backend unavailable
-[INFO] [ViceHook] [Kerosene] keyboard check (menu open, W held): the layer's GetAsyncKeyState says down; Windows' (through ViceHook) down; the game's keyboard reading: W; the game's pad: buttons 0x0000, LT 0.00, RT 0.00, left stick 0.00 1.00
-[INFO] [ViceHook] [Kerosene] menu open but ViceHook's overlay isn't showing: game window 0000000000840E72 (class sgaWindowClass, 2560x1440, fills the screen, style 0x14000000), overlay exists, drawn over window 0000000000840E72. Use the ViceHook.dll from the latest Kerosene download (its log has an "overlay: ready" line); with it, the overlay: lines above say why the menu is hidden.
-[INFO] script ticks: 503 in the last 10 s (50.3 Hz, every game frame); 763 game script contexts passed over (no resource container)
-[INFO] [ViceHook] [Kerosene] keyboard check (menu open, W held): the layer's GetAsyncKeyState says down; Windows' (through ViceHook) down; the game's keyboard reading: W; the game's pad: buttons 0x0000, LT 0.00, RT 0.00, left stick 0.00 1.00
+[INFO] ui_kit: last 600 ticks: 9 game frames without a tick, most pieces in a frame 44, dropped at most 0
+[INFO] [ViceHook] [Kerosene] input: a 78 ms tap of key 0x28 fell between two of ViceHook's key reads; the menu got it
+[INFO] [ViceHook] [Kerosene] menu open but ViceHook's overlay isn't showing: game window 00000000003D0CB4 (class sgaWindowClass, 2560x1440, fills the screen, style 0x14000000), overlay exists, drawn over window 00000000003D0CB4. Use the ViceHook.dll from the latest Kerosene download (its log has an "overlay: ready" line); with it, the overlay: lines above say why the menu is hidden.
+[INFO] radios: a radio object is gone
 [INFO] [bhm] bank: wanted nil -> 0, witnesses active=false, score=0, alarm armed
-[INFO] [ViceHook] [Kerosene] teleport: bank 1: exact spot (1610.8, 33.5, 3.1), collision reported loaded in 265 ms
-[INFO] [ViceHook] [Kerosene] Teleported to bank 1
-[INFO] native radio: a voice of station buffer 0 ended after 6.4 s (waiting for music; position 1282558 of 481352000; 0.00 s of music ready)
-[INFO] native radio: ... it had waited 6.4 s for music
 [INFO] [bhm] door ray flags=-1: status=2 hit=1 at (1618.06, 50.10, 3.63) entity_valid=false
 [INFO] [bhm] door ray: raw entity bytes 00000000000000000000000000000000  raw hit 0100000000000000
-[INFO] native radio: Custom's voice stopped
-[WARN] perf hitch: severe 21100us top vise-luau 20763us
+[INFO] [ViceHook] [Kerosene] teleport: bank 1: exact spot (1610.8, 33.5, 3.1), collision reported loaded in 265 ms
+[INFO] [ViceHook] [Kerosene] Teleported to bank 1
+[INFO] [ViceHook] [Kerosene] camera rotations are radians
+[INFO] script ticks: 448 in the last 10 s (44.8 Hz, every game frame); 2078 game script contexts passed over (no resource container)
+[INFO] radios: a radio object is gone
+[WARN] perf hitch: severe 20434us top vise-luau 20100us
 [WARN] game ui picture: loaded 'C:\GAMES\Grand Theft Auto VI\VODKA\scripts\bhm_images\ring_fill.png' as 'bhm_ring_fill' 2048x2048 key=0xD866E173FE0F675F
 [WARN] game ui picture: decoded first=#FFFFFF00 checksum=0xD3690646 (16777216 bytes)
 [WARN] game ui picture: loaded 'C:\GAMES\Grand Theft Auto VI\VODKA\scripts\bhm_images\ring_zone.png' as 'bhm_ring_zone' 2048x2048 key=0x92662282B2AAD2B3
 [WARN] game ui picture: decoded first=#FFFFFF00 checksum=0x50C1C037 (16777216 bytes)
 [WARN] game ui picture: loaded 'C:\GAMES\Grand Theft Auto VI\VODKA\scripts\bhm_images\drill.png' as 'bhm_ring_drill' 256x256 key=0x7DC2487226E079B8
 [WARN] game ui picture: decoded first=#00000000 checksum=0xDBF39F42 (262144 bytes)
-[INFO] radios: a radio object is gone
-[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 309, dropped at most 0
+[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 228, dropped at most 0
 [INFO] [bhm] ACCESS STATUS: UNRESTRICTED
 [INFO] [bhm] recordings: wiped at the security PC, vault 3
 [INFO] [bhm] alarm disabled at the security PC, vault 3
-[INFO] script ticks: 592 in the last 10 s (59.2 Hz, every game frame); 233 game script contexts passed over (no resource container)
+[INFO] script ticks: 597 in the last 10 s (59.7 Hz, every game frame); 210 game script contexts passed over (no resource container)
 [INFO] [bhm] getaway: witnesses and crimes cleared (left the bank unseen); in a crime area false/false/false/false -> false/false/false/false
-[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 258, dropped at most 0
-[INFO] [bhm] red zone: circle 167430, radius 25 m
+[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 325, dropped at most 0
+[INFO] [bhm] red zone: circle 16395, radius 25 m
 [INFO] [bhm] civilian evacuation started for bank 3 (bank guards excluded)
 [INFO] [bhm] bank alarm: vault 3
 [INFO] [bhm] bank alarm sound: playing 3D bhm_sounds/bank_zone.wav id=2
@@ -365,821 +350,14 @@
 [INFO] [bhm] [bhm] Buzzard async vehicle spawn requested for bank 3 at (1652.2, 151.8, 51.1)
 [INFO] [bhm] [bhm] native bank alarm activated; wanted response deferred until red-zone entry
 [INFO] [bhm] [bhm] Buffalo model spawned; VISE preset 0x1FD2CC6C applied
-[INFO] [bhm] red zone: circle 167431, radius 25 m
-[INFO] [bhm] [bhm] police-helicopter map icon creation failed: vise.native.call resolve failed for 'MAP::ADD_BLIP_FOR_ENTITY': not_found
-[INFO] ui_kit: script sprites 360/400 (warn 360)
-[INFO] [bhm] [bhm] unique parking node selected bank=3 slot=1 radius=34.6m nearest_unit=infm
-[INFO] [bhm] [bhm] dispatch road node bank=3 slot=1 style=786487 node=(1661.4,43.0,2.0) bank_dist=34.6m parking_radius=7.0m separation=15.0m heading=-3.0
-[INFO] [bhm] [bhm] VISE tracked cruiser + officer spawned for bank 3; road route started
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[INFO] [bhm] [bhm] Buzzard flight mode=orbit bank=3
-[INFO] [bhm] [bhm] native Buzzard airborne police patrol started; pilot=s_m_x_vd_policehelicopter_00 bank=3
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[INFO] [bhm] red zone: circle 167432, radius 25 m
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[INFO] [bhm] bank alarm: triggered site 0xE2607C48; wanted response deferred until red-zone entry
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[INFO] script ticks: 591 in the last 10 s (59.1 Hz, every game frame); 0 game script contexts passed over (no resource container)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[INFO] [bhm] VISE tracked cruiser request bank=3 id=5 model=0x4A107770FE63D53A spawn=(1592.7,-21.4,3.1) target=(1627.0,39.6,3.1)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[INFO] [bhm] [bhm] Buffalo model spawned; VISE preset 0x1FD2CC6C applied
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[INFO] [bhm] [bhm] unique parking node selected bank=3 slot=2 radius=39.6m nearest_unit=16.4m
-[INFO] [bhm] [bhm] dispatch road node bank=3 slot=2 style=786487 node=(1661.2,59.4,2.1) bank_dist=39.6m parking_radius=7.0m separation=15.0m heading=-3.1
-[INFO] [bhm] [bhm] VISE tracked cruiser + officer spawned for bank 3; road route started
-[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 494, dropped at most 134
-[INFO] [bhm] VISE tracked cruiser request bank=3 id=7 model=0x4A107770FE63D53A spawn=(1697.0,40.8,3.1) target=(1627.0,39.6,3.1)
-[INFO] [bhm] [bhm] Buffalo model spawned; VISE preset 0x1FD2CC6C applied
-[INFO] [bhm] [bhm] unique parking node selected bank=3 slot=3 radius=42.6m nearest_unit=63.6m
-[INFO] [bhm] [bhm] dispatch road node bank=3 slot=3 style=786487 node=(1616.0,-1.6,2.3) bank_dist=42.6m parking_radius=7.0m separation=15.0m heading=1.6
-[INFO] [bhm] [bhm] VISE tracked cruiser + officer spawned for bank 3; road route started
-[INFO] script ticks: 598 in the last 10 s (59.8 Hz, every game frame); 182 game script contexts passed over (no resource container)
-[INFO] ui_kit: last 600 ticks: 2 game frames without a tick, most pieces in a frame 296, dropped at most 0
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[INFO] script ticks: 594 in the last 10 s (59.4 Hz, every game frame); 115 game script contexts passed over (no resource container)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[INFO] [bhm] civilian evacuation started for bank 3 (bank guards excluded)
-[INFO] [bhm] bank alarm: vault 3
-[INFO] [bhm] bank alarm: triggered site 0xE2607C48; wanted response deferred until red-zone entry
-[INFO] [bhm] [bhm] helicopter recognized wanted player by range; native police-spotted report sent bank=3
-[INFO] [bhm] [bhm] pilot handed full flight control to GTA VI native helicopter chase AI; bank=3
-[INFO] [bhm] [bhm] cruiser entering bank-side final park bank=3 target=(1657.5,42.6,2.0)
-[INFO] [bhm] [bhm] cruiser parked bank-side; dismount requested bank=3
-[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 514, dropped at most 154
-[INFO] native radio: Custom's track starts (sound 002FFE96)
-[INFO] native radio: Custom's track starts (sound 002FFE96)
-[INFO] native radio: Custom's voice plays your music (song FF7E, buffer 0)
-[INFO] native radio: Custom's voice playing
-[INFO] native radio: 0 s of music played; music in 0.0/s, taken 0.0/s (+0.000%); cushion 0.00 s, rebuilt 0, waiting pumps 1196; lowest game buffer 0 bytes, short pumps 0, cushion used 0
-[INFO] [bhm] [bhm] cruiser entering bank-side final park bank=3 target=(1617.0,2.3,2.3)
-[INFO] [bhm] [bhm] cruiser parked bank-side; dismount requested bank=3
-[INFO] native radio: a voice of station buffer 0 has waited 2 s for music (0.00 s ready)
-[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 264, dropped at most 0
-[INFO] native radio: a voice of station buffer 0 ended after 10.1 s (waiting for music; position 6462974 of 481352000; 0.00 s of music ready)
-[INFO] native radio: ... it had waited 10.1 s for music
-[INFO] native radio: Custom's voice stopped
-[INFO] [ViceHook] [Kerosene] vehicle minivan (Vans & Buses): a road vehicle
-[INFO] custom-radio: game radio station 00000000 (wheel current=clone: 0)
-[INFO] custom-radio: car radio off
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[INFO] [ViceHook] [Kerosene] keyboard: in the driver's seat the layer makes W and S the throttle and brake itself: nothing added
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[INFO] [ViceHook] [Kerosene] keyboard: in the driver's seat the layer doesn't make W the throttle (its pad: LT 0.00, RT 0.00, left stick Y 1.00): Kerosene adds it while the key is held (settings.ini keyboard_driving=0 turns this off)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[INFO] custom-radio: game radio station F2082835 (wheel current=clone: 0)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[INFO] custom-radio: car radio on
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 530, dropped at most 170
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[INFO] radios: a radio object is gone
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
-[WARN] game ui: script sprites 360/400 (warn 360)
+[ERROR] Luau tick failed
+[ERROR] bhm.luau:2956: attempt to index nil with number
+[ERROR]   at bhm.luau:2956 function debug_cop_esp_add
+[ERROR]   at bhm.luau:3001 function add_entity
+[ERROR]   at bhm.luau:3024 function add_group
+[ERROR]   at bhm.luau:3063 function responding_unit_esp_sync
+[ERROR]   at bhm.luau:5357
+[ERROR] on_tick handler stopped; edit and save bhm.luau to reload it
+[INFO] script ticks: 581 in the last 10 s (58.1 Hz, every game frame); 0 game script contexts passed over (no resource container)
+[INFO] ui_kit: last 600 ticks: 0 game frames without a tick, most pieces in a frame 324, dropped at most 0
+[INFO] script ticks: 588 in the last 10 s (58.8 Hz, every game frame); 0 game script contexts passed over (no resource container)
