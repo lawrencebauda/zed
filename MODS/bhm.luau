@@ -3111,7 +3111,7 @@ if UI then
 		local CAM_FOV = { "CAMERA::GET_FINAL_RENDERED_CAM_FOV", "->f32" }
 		local spin = 0.0
 		local uv = { 0, 0, 0, 0 }
-		local arrow_uv = { 340 / 1024, 382 / 1024, 683 / 1024, 643 / 1024 }
+		-- arrow.png is loaded as its own texture, not a cell in the UI atlas.
 		UI.hud(function(dt: number)
 			if UI.busy and UI.busy() then return end
 			local Draw = UI.draw
@@ -3174,8 +3174,10 @@ if UI then
 					local arrow_cx = x + math.sin(heading_rad) * offset
 					local arrow_cy = y - math.cos(heading_rad) * offset
 					local ax, ay = arrow_cx - w / 2, arrow_cy - h / 2
-					Draw.image(arrow, ax + 1.0 * k, ay + 1.5 * k, w, h, { 0, 0, 0, 0.45 * a }, arrow_uv, arrow_heading)
-					Draw.image(arrow, ax, ay, w, h, { 255, 255, 255, a }, arrow_uv, arrow_heading)
+					-- Use the entire standalone PNG. The old atlas UV crop masked most of
+					-- the arrow artwork, making its rotation appear not to take effect.
+					Draw.image(arrow, ax + 1.0 * k, ay + 1.5 * k, w, h, { 0, 0, 0, 0.45 * a }, nil, arrow_heading)
+					Draw.image(arrow, ax, ay, w, h, { 255, 255, 255, a }, nil, arrow_heading)
 				end
 			end
 		end)
