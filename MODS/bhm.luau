@@ -116,7 +116,7 @@ local CFG = {
 	timer_show_radius = 120.0,       -- metres from the bank door where the timer is visible
 	back_key = "BACK",               -- always stops drilling
 	stop_keys = { "W", "A", "S", "D", "SPACE" }, -- moving also stops drilling
-	redzone_esp = false,           -- true = show all banks' red zone blips on the minimap for debugging (NO alarm / NO wanted level)
+	redzone_esp = true,            -- DEBUG: show all banks' red zone blips on the minimap (NO alarm / NO wanted level)
 	hot_reload = true,             -- automatically reload bhm.luau when edited externally (if VISE exposes a reload/fs API)
 	hot_reload_interval = 1.0,     -- seconds between external file checks
 	hot_reload_path = "bhm.luau",  -- script filename/path to watch for external edits
@@ -3146,17 +3146,19 @@ local function responding_unit_esp_sync(dt: number?): ()
 		end
 	end
 	local function add_group(bank: number, R: any, is_zone: boolean)
-		local cruisers, officers = R.cruisers or {}, R.cops or {}
-		for n, vehicle in ipairs(cruisers) do
-			add_entity(vehicle, string.format("BANK %d  POLICE CRUISER %d  [SPAWNED]", bank, n), 3, "vehicle")
-		end
-		for n, officer in ipairs(officers) do
-			add_entity(officer, string.format("BANK %d  OFFICER %d  [SPAWNED]", bank, n), 1, "ped")
-		end
+			local cruisers, officers = R.cruisers or {}, R.cops or {}
 		local P = R.spawn_state
-		if P then
-			if P.vehicle then add_entity(P.vehicle, string.format("BANK %d  POLICE CRUISER  [SPAWNED]", bank), 3, "vehicle") end
-			if P.driver then add_entity(P.driver, string.format("BANK %d  OFFICER  [SPAWNED]", bank), 1, "ped") end
+		if CFG.responding_unit_esp == true then
+			for n, vehicle in ipairs(cruisers) do
+				add_entity(vehicle, string.format("BANK %d  POLICE CRUISER %d  [SPAWNED]", bank, n), 3, "vehicle")
+			end
+			for n, officer in ipairs(officers) do
+				add_entity(officer, string.format("BANK %d  OFFICER %d  [SPAWNED]", bank, n), 1, "ped")
+			end
+			if P then
+				if P.vehicle then add_entity(P.vehicle, string.format("BANK %d  POLICE CRUISER  [SPAWNED]", bank), 3, "vehicle") end
+				if P.driver then add_entity(P.driver, string.format("BANK %d  OFFICER  [SPAWNED]", bank), 1, "ped") end
+			end
 		end
 		local cruiser_state = if #cruisers > 0 then tostring(#cruisers) .. " SPAWNED"
 			elseif P and P.vehicle then "SPAWNED (OFFICER PENDING)"
@@ -3223,7 +3225,8 @@ if UI then
 		local uv = { 0, 0, 0, 0 }
 		local arrow_uv = { 0, 0, 0, 0 }
 		UI.hud(function(dt: number)
-			if UI.busy and UI.busy() then return end
+			-- No per-frame camera/native/projection work when the unit ESP is disabled.
+			if CFG.responding_unit_esp ~= true or (UI.busy and UI.busy()) then return end
 			local Draw = UI.draw
 			spin = (spin + dt * SPIN_RPS) % 1.0
 			-- The same custom off-screen rotor/arrow effect must cover both
@@ -4006,7 +4009,11 @@ function SLOW.zone_esp_clear()
 	end
 end
 function SLOW.zone_esp_sync()
-	if not CFG.redzone_esp then SLOW.zone_esp_clear() return end
+	if not CFG.redzone_esp then
+		-- Once cleared, avoid even the cleanup call on every gameplay tick.
+		if SLOW.esp_blips and next(SLOW.esp_blips) ~= nil then SLOW.zone_esp_clear() end
+		return
+	end
 	SLOW.esp_blips = SLOW.esp_blips or {}
 	for i = 1, #VAULTS do
 		if not SLOW.esp_blips[i] then
