@@ -3088,21 +3088,20 @@ local function responding_unit_esp_sync(): ()
 	SLOW.helicopter_path_esp_items = heli_path_items
 end
 
--- Police helicopter screen marker: centred off-screen directional reticle.
+-- Police helicopter screen marker: centred PNG reticle.
+-- The arrow PNG artwork points up at 0 degrees; positive heading follows
+-- screen-clockwise bearing (right=90, down=180, left=270).
 if UI then
 	pcall(function()
-		local FADE_SECONDS = 0.5 -- fade in / out time
-		local SPIN_RPS = 1.5 -- rotor turns per second
+		local FADE_SECONDS = 0.5
+		local SPIN_RPS = 0.35
 		local spin = 0.0
-		local uv = { 0, 0, 0, 0 }
-		local arrow_uv = { 340 / 1024, 382 / 1024, 683 / 1024, 643 / 1024 }
+		local Draw = UI.draw
+		local arrow_pic = Draw.picture("bhm_images/arrow.png", "bhm_helicopter_arrow")
+		local heli_pic = Draw.picture("bhm_images/heli_spin.png", "bhm_helicopter_spin")
 		UI.hud(function(dt: any)
 			if UI.busy and UI.busy() then return end
-			-- VISE's HUD dispatcher can supply a frame-context table on a failed/
-			-- deferred overlay tick. Never let that value reach arithmetic: the
-			-- previous dt / FADE_SECONDS expression aborted this entire HUD callback.
 			local frame_dt = if type(dt) == "number" then math.max(0.0, dt) else 0.0
-			local Draw = UI.draw
 			spin = (spin + frame_dt * SPIN_RPS) % 1.0
 			for _, Z in pairs(SLOW.heist and SLOW.heist.zones or {}) do
 				local H = Z.helicopter
@@ -3118,39 +3117,21 @@ if UI then
 					end
 					H.mark_alpha = cur_alpha
 					local a = H.mark_alpha
-					-- The native helicopter is the marker while it is actually visible.
-					-- Only show our off-screen cue, pinned to the exact screen centre.
+					-- Keep the centre anchor fixed; only show our cue while the
+					-- native helicopter blip is off-screen. No ring/circle is drawn.
 					if a > 0.005 and m.offscreen then
 						local x, y = Draw.width() * 0.5, Draw.height() * 0.5
-						local k = m.scale * Draw.height() / 1080
-					local angle = m.bearing or 0.0
-					local dx, dy = math.sin(angle), -math.cos(angle)
-					local px, py = -dy, dx
-					local white = { 255, 255, 255, a }
-					-- Use only the proven Draw.rect primitive: no image allocation or
-					-- unsupported Draw.line call can abort this HUD callback.
-					local ring_r, ring_t = 14.0 * k, 1.4 * k
-					Draw.rect(x - ring_r, y - ring_r, ring_r * 2, ring_t, white)
-					Draw.rect(x - ring_r, y + ring_r - ring_t, ring_r * 2, ring_t, white)
-					Draw.rect(x - ring_r, y - ring_r, ring_t, ring_r * 2, white)
-					Draw.rect(x + ring_r - ring_t, y - ring_r, ring_t, ring_r * 2, white)
-					local cross = 4.0 * k
-					Draw.rect(x - cross / 2, y - 1.0 * k, cross, 2.0 * k, white)
-					Draw.rect(x - 1.0 * k, y - cross / 2, 2.0 * k, cross, white)
-					local function segment(x1: number, y1: number, x2: number, y2: number, thickness: number)
-						local vx, vy = x2 - x1, y2 - y1
-						local count = math.max(2, math.ceil(math.sqrt(vx * vx + vy * vy) / math.max(1.0, thickness)))
-						for n = 0, count do
-							local t = n / count
-							Draw.rect(x1 + vx * t - thickness / 2, y1 + vy * t - thickness / 2, thickness, thickness, white)
+						local k = (m.scale or 1.0) * Draw.height() / 1080
+						local bearing_deg = math.deg(tonumber(m.bearing) or 0.0) % 360
+						local tint = { 255, 255, 255, a }
+						if heli_pic then
+							local hs = 42.0 * k
+						Draw.image(heli_pic, x - hs / 2, y - hs / 2, hs, hs, tint, nil, spin * 360.0)
 						end
+						if arrow_pic then
+							local as = 76.0 * k
+						Draw.image(arrow_pic, x - as / 2, y - as / 2, as, as, tint, nil, bearing_deg)
 					end
-					local tip_x, tip_y = x + dx * 36.0 * k, y + dy * 36.0 * k
-					local tail_x, tail_y = x - dx * 13.0 * k, y - dy * 13.0 * k
-					local wing = 10.0 * k
-					segment(tail_x, tail_y, tip_x, tip_y, 2.4 * k)
-					segment(tip_x, tip_y, tip_x - dx * wing + px * wing * 0.62, tip_y - dy * wing + py * wing * 0.62, 2.4 * k)
-					segment(tip_x, tip_y, tip_x - dx * wing - px * wing * 0.62, tip_y - dy * wing - py * wing * 0.62, 2.4 * k)
 					end
 				end
 			end
