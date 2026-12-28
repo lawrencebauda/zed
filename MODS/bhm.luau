@@ -3,7 +3,7 @@
 
 local RELEASE = true
 local NpcDirector = require("npc_director") -- VISE v1.2.0 guarded civilian behavior presets
-local MOD_VERSION = "1.0.12"
+local MOD_VERSION = "1.0.13"
 
 -- BANK SECURITY GUARD PED MODELS (REFERENCE)
 -- Female: s_f_x_aa_securityguardbank_00
@@ -34,6 +34,7 @@ local CFG = {
 	zone_blinks = 2,               -- how many times the red zone blinks when the timer runs out (0 = no blink)
 	zone_blink_speed = 0.1,       -- BLINK SPEED: seconds for each off and each on; smaller = faster
 	zone_patrol_enabled = true,    -- dispatch native cops toward the bank when the alarm trips
+	responding_unit_esp = true, -- DEBUG ESP + entity minimap blips for spawned police cruisers, officers and helicopter; set false to disable
 	civilian_evacuation = true, -- evacuate civilians only after the bank alarm actually trips
 	civilian_evacuation_scan_radius = 55.0, -- radius used to locate nearby ambient peds around each bank
 	civilian_evacuation_scan_seconds = 8.0, -- keep discovering civilians briefly after alarm activation
@@ -2899,6 +2900,7 @@ SLOW.N_SET_ENTITY_VISIBLE = { "ENTITY::SET_ENTITY_VISIBLE", "h,b->" }
 SLOW.N_GET_CLOSEST_VEHICLE_NODE = { "PATH::GET_CLOSEST_VEHICLE_NODE_WITH_HEADING", "v3,buf,buf,i32,f32,i32->b" }
 SLOW.N_ADD_BLIP_FOR_ENTITY = { "MAP::ADD_BLIP_FOR_ENTITY", "h->i32" }
 SLOW.N_SET_BLIP_COLOUR = { "MAP::SET_BLIP_COLOUR", "buf,i32->" }
+SLOW.N_ESP_WORLD_TO_SCREEN = { "GRAPHICS::GET_SCREEN_COORD_FROM_WORLD_COORD", "v3,buf,buf->b" }
 
 -- GTA VI model keys are 64-bit MM3-64 values. The VISE Menu Buffalo preset ID
 -- (0x1FD2CC6C) is NOT a vehicle model key; Buffalo's actual model key is 0x4A107770FE63D53A.
@@ -2908,10 +2910,19 @@ local COP_PED_MODELS = {
 	"0x905A787467808668", -- s_m_x_vc_policedispatch_00
 	"0xD7514B926F90F07D", -- s_f_x_vc_policedispatch_00
 }
-SLOW.debug_cop_blips = SLOW.debug_cop_blips or {}
+-- Responding-unit ESP is independent from the boundary debug overlay.
+SLOW.responding_unit_blips = SLOW.responding_unit_blips or {}
+SLOW.responding_esp_items = SLOW.responding_esp_items or {}
+SLOW.responding_esp_status = SLOW.responding_esp_status or {}
 
 local function debug_cop_esp_clear(): ()
-	for _, id in ipairs(SLOW.debug_cop_blips) do
+	for _, id in pairs(SLOW.responding_unit_blips) do
+		local b = buffer.create(4)
+		buffer.writei32(b, 0, id)
+		pcall(vise.native.call, "MAP::REMOVE_BLIP", "buf->", b)
+	end
+	table.clear(SLOW.responding_unit_blips)
+	for _, id in ipairs(SLOW.debug_cop_blips or {}) do
 		local b = buffer.create(4)
 		buffer.writei32(b, 0, id)
 		pcall(vise.native.call, "MAP::REMOVE_BLIP", "buf->", b)
@@ -2920,13 +2931,13 @@ local function debug_cop_esp_clear(): ()
 end
 
 local function debug_cop_esp_add(ent: any, colour: number): ()
-	if SLOW.debug ~= true or ent == nil then return end
+	if CFG.responding_unit_esp ~= true or ent == nil or SLOW.responding_unit_blips[ent] then return end
 	local ok, bid = pcall(vise.native.call, SLOW.N_ADD_BLIP_FOR_ENTITY[1], SLOW.N_ADD_BLIP_FOR_ENTITY[2], ent)
 	if ok and type(bid) == "number" and bid > 0 then
 		local b = buffer.create(4)
 		buffer.writei32(b, 0, bid)
 		pcall(vise.native.call, SLOW.N_SET_BLIP_COLOUR[1], SLOW.N_SET_BLIP_COLOUR[2], b, colour)
-		table.insert(SLOW.debug_cop_blips, bid)
+		SLOW.responding_unit_blips[ent] = bid
 	end
 end
 
@@ -2934,6 +2945,94 @@ local function zone_entity_exists(ent: any): boolean
 	if ent == nil then return false end
 	local ok, exists = pcall(nat, N.ENTITY_EXISTS, ent)
 	return ok and exists == true
+end
+
+local function responding_unit_esp_sync(): ()
+	if CFG.responding_unit_esp ~= true then
+		debug_cop_esp_clear()
+		table.clear(SLOW.responding_esp_items)
+		table.clear(SLOW.responding_esp_status)
+		return
+	end
+	local seen: { [any]: boolean } = {}
+	local items, status = {}, {}
+	local function add_entity(ent: any, label: string, colour: number, kind: string)
+		if ent == nil or seen[ent] or not zone_entity_exists(ent) then return end
+		seen[ent] = true
+		debug_cop_esp_add(ent, colour)
+		local ex, ey, ez = nat(N.GET_ENTITY_COORDS, ent, true)
+		if type(ex) ~= "number" then return end
+		local sx, sy = buffer.create(4), buffer.create(4)
+		local ok, visible = pcall(vise.native.call, SLOW.N_ESP_WORLD_TO_SCREEN[1], SLOW.N_ESP_WORLD_TO_SCREEN[2],
+			ex, ey, ez + (kind == "ped" and 1.15 or 1.8), sx, sy)
+		if ok and visible == true then
+			local px, py = buffer.readf32(sx, 0), buffer.readf32(sy, 0)
+			if px >= 0 and px <= 1 and py >= 0 and py <= 1 then
+				table.insert(items, { x = px, y = py, text = label, colour = colour })
+			end
+		end
+	end
+	local function add_group(bank: number, R: any, is_zone: boolean)
+		local cruisers, officers = R.cruisers or {}, R.cops or {}
+		for n, vehicle in ipairs(cruisers) do
+			add_entity(vehicle, string.format("BANK %d  POLICE CRUISER %d  [SPAWNED]", bank, n), 3, "vehicle")
+		end
+		for n, officer in ipairs(officers) do
+			add_entity(officer, string.format("BANK %d  OFFICER %d  [SPAWNED]", bank, n), 1, "ped")
+		end
+		local P = R.spawn_state
+		if P then
+			if P.vehicle then add_entity(P.vehicle, string.format("BANK %d  POLICE CRUISER  [SPAWNED]", bank), 3, "vehicle") end
+			if P.driver then add_entity(P.driver, string.format("BANK %d  OFFICER  [SPAWNED]", bank), 1, "ped") end
+		end
+		local cruiser_state = if #cruisers > 0 then tostring(#cruisers) .. " SPAWNED" elseif P then "SPAWNING" else "NONE YET"
+		local officer_state = if #officers > 0 then tostring(#officers) .. " SPAWNED" elseif P and P.ped_req then "SPAWNING" else "NONE YET"
+		local line = string.format("BANK %d  |  CRUISERS: %s  |  OFFICERS: %s", bank, cruiser_state, officer_state)
+		if is_zone then
+			local H = R.helicopter
+			local heli_state = if H and H.vehicle and zone_entity_exists(H.vehicle) then "SPAWNED"
+				elseif H then "SPAWNING" elseif CFG.zone_helicopter_enabled then "WAITING" else "OFF"
+			line ..= "  |  POLICE HELI: " .. heli_state
+			if H then
+				if H.vehicle then add_entity(H.vehicle, string.format("BANK %d  POLICE HELICOPTER  [SPAWNED]", bank), 3, "vehicle") end
+				if H.pilot then add_entity(H.pilot, string.format("BANK %d  HELICOPTER PILOT  [SPAWNED]", bank), 1, "ped") end
+			end
+		end
+		table.insert(status, line)
+	end
+	for bank, Z in pairs(SLOW.heist.zones) do add_group(bank, Z, true) end
+	for bank, R in pairs(SLOW.heist.responses) do add_group(bank, R, false) end
+	for ent, id in pairs(SLOW.responding_unit_blips) do
+		if not seen[ent] or not zone_entity_exists(ent) then
+			local b = buffer.create(4)
+			buffer.writei32(b, 0, id)
+			pcall(vise.native.call, "MAP::REMOVE_BLIP", "buf->", b)
+			SLOW.responding_unit_blips[ent] = nil
+		end
+	end
+	SLOW.responding_esp_items, SLOW.responding_esp_status = items, status
+end
+
+if UI then
+	pcall(function()
+		UI.hud(function(_dt: number)
+			if CFG.responding_unit_esp ~= true or (UI.busy and UI.busy()) then return end
+			local Draw = UI.draw
+			for _, item in ipairs(SLOW.responding_esp_items) do
+				local x, y = item.x * Draw.width(), item.y * Draw.height()
+				local colour = if item.colour == 1 then { 115, 255, 155, 1 } else { 100, 205, 255, 1 }
+				local opts = { size = 14, face = "condensed", align = "center", capline = true, tracking = 0.8, color = colour }
+				local shadow = table.clone(opts)
+				shadow.color = { 0, 0, 0, 0.9 }
+				UI.text(item.text, x + 1.5, y + 1.5, shadow)
+				UI.text(item.text, x, y, opts)
+			end
+			for n, line in ipairs(SLOW.responding_esp_status) do
+				UI.text(line, 26, 132 + (n - 1) * 23,
+					{ size = 15, face = "condensed", align = "left", capline = true, color = { 105, 220, 255, 1 } })
+			end
+		end)
+	end)
 end
 
 local function tracked_release(req: any): ()
@@ -3206,7 +3305,7 @@ local function zone_spawn_cruiser(Z: any, player_ped: unknown, step: number): ()
 					table.insert(Z.officers, { ped = P.driver, vehicle = P.vehicle, target_x = P.target_x, target_y = P.target_y, target_z = P.target_z, park_x = P.park_x or P.target_x, park_y = P.park_y or P.target_y, park_z = P.park_z or P.target_z, park_h = P.park_h or P.target_h or 0.0, phase = "driving", timer = 0.0, patrol_timer = 0.0 })
 					P.officer_recorded = true
 				end
-				if SLOW.debug == true then
+				if CFG.responding_unit_esp == true then
 					debug_cop_esp_add(P.vehicle, 3)
 					debug_cop_esp_add(P.driver, 1)
 				end
@@ -5102,6 +5201,7 @@ vise.on_tick(function(dt: number)
 			end
 		end
 	end
+	responding_unit_esp_sync()
 	SLOW.at = { x = x, y = y, z = z }
 	-- repair: a cap left at 0 (reload or crash while protected) would block every star
 	if SLOW.cap_flag == nil then
