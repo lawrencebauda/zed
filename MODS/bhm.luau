@@ -3149,20 +3149,21 @@ if UI then
 				uv[1], uv[2], uv[3], uv[4] = u, v, u + 124 / 1024, v + 124 / 1024
 				local size = 23 * k
 				Draw.image(rotor, x - size / 2, y - size / 2, size, size, { 255, 255, 255, a }, uv)
-				-- The screen centre is the bearing origin. The PNG's unrotated
-				-- artwork points up, so rotate it from that reference to the
-				-- marker's screen-space direction (right/left/up/down/diagonals).
+				-- The PNG artwork points up at zero rotation. Convert the
+				-- projected screen bearing to clockwise sprite heading, then pin
+				-- the arrow's BASE to the exact centre of the screen.
 				local arrow = Draw.picture("bhm_images/arrow.png")
 				if arrow then
 					local w, h = 18 * k, 18 * k * 261 / 343
-					-- The PNG points up at zero rotation. Rotate both its heading
-					-- and its original above-the-rotor offset by the same bearing,
-					-- so the arrow sits ahead of the rotor toward the helicopter.
+					-- angle is measured from screen-right; sprite heading is
+				-- clockwise from screen-up, hence the +90 degree conversion.
 					local arrow_heading = (math.deg(angle) + 90) % 360
 					local heading_rad = math.rad(arrow_heading)
-					local offset = 19 * k
-					local arrow_cx = x + math.sin(heading_rad) * offset
-					local arrow_cy = y - math.cos(heading_rad) * offset
+					local screen_cx, screen_cy = Draw.width() * 0.5, Draw.height() * 0.5
+					-- The sprite rotates around its centre. Offset that centre
+					-- half its height along the tip direction so the base stays fixed.
+					local arrow_cx = screen_cx + math.sin(heading_rad) * (h * 0.5)
+					local arrow_cy = screen_cy - math.cos(heading_rad) * (h * 0.5)
 					local ax, ay = arrow_cx - w / 2, arrow_cy - h / 2
 					Draw.image(arrow, ax + 1.0 * k, ay + 1.5 * k, w, h, { 0, 0, 0, 0.45 * a }, arrow_uv, arrow_heading)
 					Draw.image(arrow, ax, ay, w, h, { 255, 255, 255, a }, arrow_uv, arrow_heading)
