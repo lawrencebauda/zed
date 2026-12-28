@@ -40,7 +40,7 @@ local CFG = {
 	zone_foot_patrol_refresh = 24.0, -- seconds between foot patrol task refreshes
 	zone_officer_unlock_doors = true, -- responding officers automatically unlock ordinary locked doors near their patrol path
 	zone_officer_unlock_radius = 9.0, -- metres around a walking officer to check for doors to unlock
-	zone_officer_unlock_refresh = 0.75, -- seconds between incremental nearby-door scan batches
+	zone_officer_unlock_refresh = 0.05, -- seconds between small incremental nearby-door scan batches
 	zone_officer_unlock_batch = 4, -- maximum door records examined per game tick (keeps scans frame-safe)
 	zone_player_engage = true, -- engage wanted players inside this active red zone
 	-- notice shown when time runs out while you are outside the bank
