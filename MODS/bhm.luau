@@ -43,6 +43,13 @@ local CFG = {
 	civilian_evacuation_reissue_seconds = 2.0, -- reassert flee task if an ambient scenario interrupts it
 	zone_patrol_refresh = 5.0,     -- seconds between police patrol/response dispatches in an active red zone
 	zone_cruisers_max = 3,         -- max active cruiser responses per red zone
+	zone_helicopter_enabled = true, -- spawn one native police helicopter to patrol each active bank red zone
+	zone_helicopter_model = "0x58FC7079F9A30ABA", -- GTA VI polmav / Police Maverick (verified MM3-64)
+	zone_helicopter_spawn_radius = 90.0, -- spawn the patrol aircraft this far outside the red-zone centre
+	zone_helicopter_altitude = 65.0, -- patrol waypoint height above the red-zone centre (metres)
+	zone_helicopter_patrol_radius = 48.0, -- radius of the helicopter's repeating patrol orbit
+	zone_helicopter_speed = 38.0, -- helicopter mission cruise speed
+	zone_helicopter_patrol_refresh = 18.0, -- seconds between orbit waypoints
 	zone_cruiser_spawn_dist = 45.0, -- distance outside the red zone to spawn responding cruisers
 	zone_cruiser_speed = 35.0, -- urgent response speed in m/s; capped to reduce pedestrian impact risk
 	zone_cruiser_driving_style = 786487, -- shortcut-first urgent response: stop for vehicles (1) and peds (2), swerve around vehicles (4), steer around peds (16) and objects (32), use shortcut links (262144), change lanes around obstructions (524288); no oncoming-lane or straight-line override
@@ -2872,6 +2879,9 @@ SLOW.N_CREATE_VEHICLE_TRACKED = { "VISE::_CREATE_VEHICLE_TRACKED", "u64,v3,f32->
 SLOW.N_CREATE_PED_TRACKED = { "VISE::_CREATE_PED_TRACKED", "u64,v3,f32->u32" }
 SLOW.N_CREATE_RESULT = { "VISE::_CREATE_RESULT", "u32->i32,h" }
 SLOW.N_CREATE_RELEASE = { "VISE::_CREATE_RELEASE", "u32->" }
+-- GTA VI 1.0.2.1 native: coordinate-based helicopter mission; extra vectors are native-required.
+SLOW.N_TASK_HELI_MISSION = { "0x785D414B252FD61E", "h,h,h,h,v3,i32,f32,f32,f32,i32,f32,i32,v3,v3->" }
+SLOW.N_DELETE_ENTITY = { "ENTITY::DELETE_ENTITY", "buf->" }
 -- GTA VI 1.0.2.1: police look/siren are a vehicle preset plus emergency-siren state.
 -- SET_VEHICLE_SIREN is not the GTA V equivalent in this build.
 SLOW.N_APPLY_VEHICLE_PRESET = { "0x6641A3E95C5A9BCF", "h,u32->" }
@@ -3249,6 +3259,120 @@ local function zone_spawn_cruiser(Z: any, player_ped: unknown, step: number): ()
 		Z.i, req, tostring(vehicle_model), sx, sy, sz, Z.x, Z.y, Z.z))
 end
 
+
+-- One non-combat Police Maverick patrol per active red zone.
+-- Patrol uses successive elevated coordinate missions around the zone; no player/entity target is assigned.
+local function zone_helicopter_delete(H: any): ()
+	if not H then return end
+	tracked_release(H.vehicle_req)
+	tracked_release(H.pilot_req)
+	for _, ent in ipairs({ H.pilot, H.vehicle }) do
+		if ent and zone_entity_exists(ent) then
+			pcall(vise.native.call, SLOW.N_DELETE_ENTITY[1], SLOW.N_DELETE_ENTITY[2], buffer.fromstring(ent))
+		end
+	end
+end
+
+local function zone_helicopter_task(Z: any, H: any): boolean
+	local count = 8
+	H.patrol_index = ((H.patrol_index or 0) % count) + 1
+	local angle = (H.patrol_index - 1) * (2.0 * math.pi / count) + (Z.destination_rotation or 0.0)
+	local radius = math.max(25.0, CFG.zone_helicopter_patrol_radius or 48.0)
+	local altitude = math.max(45.0, CFG.zone_helicopter_altitude or 65.0)
+	local tx = Z.x + math.cos(angle) * radius
+	local ty = Z.y + math.sin(angle) * radius
+	local tz = Z.z + altitude
+	-- Mission type 4 flies to a coordinate. Cycling eight perimeter points creates a
+	-- continuous racetrack/orbit without relying on GTA V's coordinate-circle mission mode.
+	local ok, err = pcall(vise.native.call,
+		SLOW.N_TASK_HELI_MISSION[1], SLOW.N_TASK_HELI_MISSION[2],
+		H.pilot, H.vehicle, nil, nil, tx, ty, tz, 4,
+		CFG.zone_helicopter_speed or 38.0, 30.0, -1.0,
+		120, 35.0, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+	if not ok then
+		log_("[bhm] Police Maverick patrol task failed for bank " .. tostring(Z.i) .. ": " .. tostring(err))
+		return false
+	end
+	H.patrol_timer = 0.0
+	return true
+end
+
+local function zone_spawn_helicopter(Z: any, step: number): ()
+	if not CFG.zone_helicopter_enabled then return end
+	local H = Z.helicopter
+	if not H then
+		local angle = (Z.heli_spawn_angle or 0.0) + 1.35
+		Z.heli_spawn_angle = angle
+		local radius = (Z.r or 25.0) + (CFG.zone_helicopter_spawn_radius or 90.0)
+		local sx = Z.x + math.cos(angle) * radius
+		local sy = Z.y + math.sin(angle) * radius
+		local sz = Z.z + math.max(45.0, CFG.zone_helicopter_altitude or 65.0)
+		local req_ok, req = pcall(vise.native.call, SLOW.N_CREATE_VEHICLE_TRACKED[1], SLOW.N_CREATE_VEHICLE_TRACKED[2],
+			CFG.zone_helicopter_model or "0x58FC7079F9A30ABA", sx, sy, sz, angle + math.pi)
+		if not req_ok or type(req) ~= "number" or req == 0 then
+			Z.helicopter_cooldown = CFG.zone_patrol_refresh or 5.0
+			log_("[bhm] Police Maverick spawn request failed for bank " .. tostring(Z.i) .. ": " .. tostring(req))
+			return
+		end
+		Z.helicopter = { vehicle_req = req, sx = sx, sy = sy, sz = sz, heading = angle + math.pi,
+			patrol_index = 0, patrol_timer = 0.0 }
+		log_("[bhm] Police Maverick tracked spawn requested for bank " .. tostring(Z.i))
+		return
+	end
+	if not H.vehicle then
+		local status, entity = tracked_poll(H.vehicle_req)
+		if status == "failed" then
+			zone_helicopter_delete(H); Z.helicopter = nil
+			Z.helicopter_cooldown = CFG.zone_patrol_refresh or 5.0
+			log_("[bhm] Police Maverick model rejected for bank " .. tostring(Z.i))
+			return
+		elseif status ~= "ready" then return end
+		H.vehicle, H.vehicle_req = entity, nil
+		local pilot_model = COP_PED_MODELS[1]
+		local ok, req = pcall(vise.native.call, SLOW.N_CREATE_PED_TRACKED[1], SLOW.N_CREATE_PED_TRACKED[2],
+			pilot_model, H.sx, H.sy, H.sz, H.heading)
+		if not ok or type(req) ~= "number" or req == 0 then
+			zone_helicopter_delete(H); Z.helicopter = nil
+			Z.helicopter_cooldown = CFG.zone_patrol_refresh or 5.0
+			log_("[bhm] Police Maverick pilot spawn request failed for bank " .. tostring(Z.i))
+			return
+		end
+		H.pilot_req = req
+		return
+	end
+	if not H.pilot then
+		local status, entity = tracked_poll(H.pilot_req)
+		if status == "failed" then
+			zone_helicopter_delete(H); Z.helicopter = nil
+			Z.helicopter_cooldown = CFG.zone_patrol_refresh or 5.0
+			log_("[bhm] Police Maverick pilot creation failed for bank " .. tostring(Z.i))
+			return
+		elseif status ~= "ready" then return end
+		H.pilot, H.pilot_req = entity, nil
+		pcall(vise.native.call, SLOW.N_SET_ENTITY_VISIBLE[1], SLOW.N_SET_ENTITY_VISIBLE[2], H.pilot, true)
+		pcall(vise.native.call, SLOW.N_SET_PED_INTO_VEH[1], SLOW.N_SET_PED_INTO_VEH[2], H.pilot, H.vehicle, -1)
+		if not zone_helicopter_task(Z, H) then
+			zone_helicopter_delete(H); Z.helicopter = nil
+			Z.helicopter_cooldown = CFG.zone_patrol_refresh or 5.0
+			return
+		end
+		log_("[bhm] native Police Maverick airborne patrol started for bank " .. tostring(Z.i))
+		return
+	end
+	if not zone_entity_exists(H.vehicle) or not zone_entity_exists(H.pilot) then
+		zone_helicopter_delete(H); Z.helicopter = nil
+		Z.helicopter_cooldown = CFG.zone_patrol_refresh or 5.0
+		return
+	end
+	H.patrol_timer = (H.patrol_timer or 0.0) + math.max(0.0, step or 0.0)
+	if H.patrol_timer >= (CFG.zone_helicopter_patrol_refresh or 18.0) then
+		if not zone_helicopter_task(Z, H) then
+			zone_helicopter_delete(H); Z.helicopter = nil
+			Z.helicopter_cooldown = CFG.zone_patrol_refresh or 5.0
+		end
+	end
+end
+
 function SLOW.response_clear(i: number)
 	local R = SLOW.heist.responses[i]
 	if not R then return end
@@ -3272,6 +3396,8 @@ function SLOW.zone_clear(only: number?)
 				tracked_release(Z.spawn_state.vehicle_req)
 				tracked_release(Z.spawn_state.ped_req)
 			end
+			zone_helicopter_delete(Z.helicopter)
+			Z.helicopter = nil
 			for _, id in ipairs(Z.blips) do
 				local b = buffer.create(4)
 				buffer.writei32(b, 0, id)
@@ -4899,6 +5025,7 @@ vise.on_tick(function(dt: number)
 				-- Spawn coordinates and driving destination are derived only from Z.
 				if CFG.zone_patrol_enabled then
 					pcall(zone_spawn_cruiser, Z, ped, step)
+					pcall(zone_spawn_helicopter, Z, step)
 					-- Preserve the game's native bank/site alarm, but do not create a
 					-- player-owned incident that can turn these patrols into pursuits.
 					Z.patrol_t = (Z.patrol_t or 0) + step
