@@ -2639,6 +2639,37 @@ local function npc_in_bank_interior(vi: number, v, x: number, y: number, z: numb
 	return dist(x, y, z, v.door.x, v.door.y, v.door.z) <= 20.0
 end
 
+-- Save loading can restore ambient NPCs with stale flee tasks from a previous
+-- heist session. On a fresh script/player session, clear those stale tasks only
+-- for civilians physically inside a bank; never touch guards or police.
+function SLOW.recover_bank_npcs_after_load(): ()
+	if not WORLD_HELPERS or type(WORLD_HELPERS.get_all_peds) ~= "function" then return end
+	local ok, peds = pcall(WORLD_HELPERS.get_all_peds)
+	if not ok or type(peds) ~= "table" then
+		log_("bank load recovery: ped-pool snapshot unavailable")
+		return
+	end
+	local me = player()
+	local cleared = 0
+	for vi, bank in ipairs(VAULTS) do
+		if SLOW.heist.native_alarm_fired[vi] ~= true and SLOW.panic_pending[vi] ~= true then
+			for _, npc in ipairs(peds) do
+				if npc ~= me and vise.native.handle_valid(npc)
+					and nat(N.IS_PED_A_PLAYER, npc) ~= true
+					and not is_bank_authorized_ped(npc) then
+					local px, py, pz = nat(N.GET_ENTITY_COORDS, npc, true)
+					if type(px) == "number" and dist(px, py, pz, bank.door.x, bank.door.y, bank.door.z) <= 35.0
+						and npc_in_bank_interior(vi, bank, px, py, pz) then
+							pcall(vise.native.call, N.CLEAR_TASKS[1], N.CLEAR_TASKS[2], npc, false, false)
+							cleared += 1
+					end
+				end
+			end
+		end
+	end
+	log_("bank load recovery: cleared stale civilian tasks for " .. tostring(cleared) .. " bank-interior NPC(s); guards/police untouched")
+end
+
 -- Give every civilian a slightly different perceived threat origin. TASK_FLEE_COORD
 -- makes the game choose the actual escape path/animation; varying this origin and
 -- flee distance prevents the whole crowd from following one identical vector.
@@ -4310,8 +4341,11 @@ vise.on_tick(function(dt: number)
 	local x, y, z = nat(N.GET_ENTITY_COORDS, ped, true)
 	if type(x) ~= "number" then return end
 
-	-- a loaded save usually gives the player a new ped: forget what belonged to the old world
-	if SLOW.ped ~= nil and SLOW.ped ~= ped then
+	-- Recover once on initial attach as well as on later save/character switches.
+	-- Saves can preserve ambient flee tasks even though BHM's transient state is new.
+	if SLOW.ped == nil then
+		SLOW.recover_bank_npcs_after_load()
+	elseif SLOW.ped ~= ped then
 		log_("new player ped (save loaded or character switched): resetting the mod's session state")
 		snd_stop()
 		snd_alarm_stop()
@@ -4322,6 +4356,7 @@ vise.on_tick(function(dt: number)
 		if SLOW.fixed("reset_paid") then SLOW.paid = nil end
 		for _, t in { S.server_ent, S.server_looked, OPENED } do table.clear(t) end
 		if not SLOW.fixed("keep_heat") then SLOW.clear_heat() end
+		SLOW.recover_bank_npcs_after_load()
 		HACK.on, HACK.t, HACK.done = false, 0.0, 0.0
 		if GUARD.hold then nat(N.SET_MAX_WANTED, GUARD.max) end
 		GUARD.on, GUARD.hold = false, false
