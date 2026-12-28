@@ -2210,25 +2210,68 @@ if UI then
 			m[1], m[2], m[3], m[4] = a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, a[3] + (b[3] - a[3]) * f, 1
 			return m
 		end
+		local DRILL_CODE = { t = 0.0, value = "" }
 		UI.hud(function(dt: number)
-			if (SLOW.hold_t or 0) > 0 then SLOW.hold_t -= (dt or 0) end
-			local f = SLOW.ease("drillbar", (SLOW.hold_t or 0) > 0 and S.mode == "drilling" and not CFG.drill_minigame, dt)
-			if f <= 0 or (UI.busy and UI.busy()) then return end
-			local cx, by, bw = Draw.width() / 2, 1080 * 0.64 - 104, 300
+			dt = dt or 0
+			if (SLOW.hold_t or 0) > 0 then SLOW.hold_t = math.max(0, SLOW.hold_t - dt) end
+			local active = (SLOW.hold_t or 0) > 0 and S.mode == "drilling" and not CFG.drill_minigame
+			local shown = SLOW.ease("drillbar", active, dt)
+			if shown <= 0 or (UI.busy and UI.busy()) then return end
+			set_ready(dt)
+			ring_ready(dt)
 			local p = math.clamp(S.progress, 0, 1)
-			local cap = 15
+			local cx, cy = Draw.width() / 2, 1080 * 0.64
+			local D, T = 104, 104 * 5 / 64
+			local B = T * 0.8
+			local fin = p >= 1
+			local fade = shown
+			local function fa(c: any, m: number?): any
+				return { c[1], c[2], c[3], (c[4] or 1) * fade * (m or 1) }
+			end
+			if GAUGE.set then
+				local ga = 0.12 + 0.1 * math.sin(p * 40)
+				local gw = D * 1.5
+				Draw.image({ key = GAME_HUD_SET, name = "hud_i8d3" }, cx - gw / 2, cy - gw / 2, gw, gw, fa({ 255, 140, 200, ga }))
+			end
+			local ri = D / 2 - 2 * B
+			Draw.shape("circle", cx - ri, cy - ri, ri * 2, ri * 2, fa(CENTRE))
+			if GRING.fill then
+				local R = 60 * D / 104
+				ring_arc(GRING.fill, cx, cy, R, 0, 1, fa(TRACK))
+				ring_arc(GRING.fill, cx, cy, R, 0, p, fa(PINK_FILL))
+			else
+				Draw.shape("ring", cx - D / 2, cy - D / 2, D, D, fa(TRACK))
+				arc(cx, cy, D / 2 - B, 0, p, 2 * B, fa(PINK_FILL), 0.35)
+			end
+			if fin then
+				Draw.shape("check", cx - 13, cy - 13, 26, 26, fa(WHITE))
+			else
+				local cap = 16
+				local size = Draw.cap_size and Draw.cap_size(cap, "heavy") or cap / 0.7
+				shadowed(string.format("%d%%", math.floor(p * 100)), cx, cy - cap / 2,
+					{ size = size, face = "heavy", align = "center", capline = true, color = fa(WHITE) })
+			end
+			local step = fin and "VAULT ACCESS GRANTED" or (SLOW.hold_paused and "HOLD TO RESUME DRILLING" or
+				(p < 0.02 and "INITIALIZING DRILL..." or (p < 0.35 and "DEVICE CONNECTED" or
+				(p < 0.75 and "BYPASSING VAULT LOCK" or "DISABLING LOCK MECHANISM"))))
+			local ty, cap = cy + D / 2 + 22, 17
 			local size = Draw.cap_size and Draw.cap_size(cap, "condensed") or cap / 0.7
-			local right = DG.r.color
-			DG.l.size, DG.l.color, DG.r.size = size, SLOW.dim(WHITE, f), size
-			DG.r.color = SLOW.dim(right or WHITE, f)
-			local pct = math.floor(p * 100)
-			if pct ~= DG.pct then DG.pct, DG.pct_s = pct, string.format("%d%%", pct) end
-			local title = SLOW.hold_paused and ("PAUSED - HOLD " .. string.upper(btn(CFG.key_drill, CFG.pad_drill))) or "DRILLING"
-			shadowed(title, cx - bw / 2, by - cap - 10, DG.l)
-			shadowed(DG.pct_s, cx + bw / 2, by - cap - 10, DG.r)
-			Draw.rect(cx - bw / 2, by, bw, 5, SLOW.dim(DG.bar, f))
-			if p > 0 then Draw.rect(cx - bw / 2, by, bw * p, 5, SLOW.dim(PINK, f)) end
-			DG.r.color = right
+			shadowed(step, cx, ty, { size = size, face = "condensed", align = "center", capline = true,
+				tracking = 1.2, color = fin and fa(PINK) or fa(WHITE) })
+			if not fin then
+				DRILL_CODE.t -= dt
+				if DRILL_CODE.t <= 0 then
+					local b = {}
+					for k = 1, 20 do
+						local n = math.random(1, 16)
+						b[k] = string.sub(HEX, n, n) .. ((k % 4 == 0) and " " or "")
+					end
+					DRILL_CODE.value, DRILL_CODE.t = table.concat(b), 0.06
+				end
+				local csz = Draw.cap_size and Draw.cap_size(9, "plain") or 13
+				shadowed(DRILL_CODE.value, cx, ty + cap + 12, { size = csz, align = "center",
+					capline = true, tracking = 1.5, color = fa({ 220, 220, 230, 0.55 }) })
+			end
 		end)
 		UI.hud(function(dt: number)
 			local on = S.mode == "drilling" and CFG.drill_minigame and CFG.native_gauges
