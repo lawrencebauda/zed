@@ -4033,7 +4033,10 @@ function SLOW.trip_vault_alarm(vi: number, ped: any, x: number, y: number, z: nu
 	local T = SLOW.heist
 	-- One authoritative transition per vault; duplicate callers cannot restart
 	-- evacuation, sounds, dispatch, or persistence.
-	if type(vi) ~= "number" or vi % 1 ~= 0 or not VAULTS[vi] or T.rung[vi] then return end
+	if type(vi) ~= "number" or vi % 1 ~= 0 or not VAULTS[vi] then return end
+	-- A red-zone re-entry is an intentional repeat alarm when zone_repeat is
+	-- enabled; suppress only duplicate non-zone transitions after the vault rang.
+	if T.rung[vi] and not from_zone then return end
 	-- Evacuate civilians only when the actual bank alarm trips.
 	-- Runs for both inside-bank and outside-bank timer expiration.
 	SLOW.evac[vi] = nil -- a finished run must not block the next robbery
