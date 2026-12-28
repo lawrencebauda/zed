@@ -3155,14 +3155,17 @@ if UI then
 				local arrow = Draw.picture("bhm_images/arrow.png")
 				if arrow then
 					local w, h = 18 * k, 18 * k * 261 / 343
-					-- The PNG points up at zero rotation. Rotate both its heading
-					-- and its original above-the-rotor offset by the same bearing,
-					-- so the arrow sits ahead of the rotor toward the helicopter.
+					-- The arrow PNG points upward at zero rotation. Its BASE is
+					-- anchored at the exact screen centre; rotate the artwork so
+					-- its tip points along the camera-to-helicopter screen bearing.
 					local arrow_heading = (math.deg(angle) + 90) % 360
 					local heading_rad = math.rad(arrow_heading)
-					local offset = 19 * k
-					local arrow_cx = x + math.sin(heading_rad) * offset
-					local arrow_cy = y - math.cos(heading_rad) * offset
+					local screen_cx, screen_cy = Draw.width() * 0.5, Draw.height() * 0.5
+					-- Draw.image rotates around the image centre, so offset that
+					-- centre by half the image height to keep the lower/base edge
+					-- pinned to the screen-centre anchor for every rotation.
+					local arrow_cx = screen_cx + math.sin(heading_rad) * (h * 0.5)
+					local arrow_cy = screen_cy - math.cos(heading_rad) * (h * 0.5)
 					local ax, ay = arrow_cx - w / 2, arrow_cy - h / 2
 					Draw.image(arrow, ax + 1.0 * k, ay + 1.5 * k, w, h, { 0, 0, 0, 0.45 * a }, arrow_uv, arrow_heading)
 					Draw.image(arrow, ax, ay, w, h, { 255, 255, 255, a }, arrow_uv, arrow_heading)
