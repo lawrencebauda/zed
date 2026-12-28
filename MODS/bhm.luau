@@ -38,6 +38,9 @@ local CFG = {
 	zone_parking_separation = 22.0, -- minimum metres between cruiser parking nodes so units do not share an endpoint
 	zone_arrival_radius = 7.0, -- dismount only when cruiser is within this many metres of its assigned parking node
 	zone_foot_patrol_refresh = 24.0, -- seconds between foot patrol task refreshes
+	zone_officer_unlock_doors = true, -- responding officers automatically unlock ordinary locked doors near their patrol path
+	zone_officer_unlock_radius = 9.0, -- metres around a walking officer to check for doors to unlock
+	zone_officer_unlock_refresh = 0.75, -- seconds between nearby-door scans per active bank response
 	zone_player_engage = true, -- engage wanted players inside this active red zone
 	-- notice shown when time runs out while you are outside the bank
 	cctv_notice = true,            -- false = no notice
@@ -2625,6 +2628,10 @@ SLOW.N_SET_PED_INTO_VEH = { "PED::SET_PED_INTO_VEHICLE", "h,h,i32->" }
 SLOW.N_SET_ENTITY_VISIBLE = { "ENTITY::SET_ENTITY_VISIBLE", "h,b->" }
 -- GTA VI native's final parameter is an integer (0), not a Lua boolean.
 SLOW.N_GET_CLOSEST_VEHICLE_NODE = { "PATH::GET_CLOSEST_VEHICLE_NODE_WITH_HEADING", "v3,buf,buf,i32,f32,i32->b" }
+SLOW.N_DOOR_SNAPSHOT = { "VISE::_DOOR_SNAPSHOT", "->i32" }
+SLOW.N_DOOR_SNAPSHOT_AT = { "VISE::_DOOR_SNAPSHOT_AT", "i32->u64" }
+SLOW.N_DOOR_GET_INFO = { "VISE::_DOOR_GET_INFO", "u64->b,u32,f32,f32" }
+SLOW.N_DOOR_GET_POS = { "VISE::_DOOR_GET_POS", "u64->b,v3" }
 SLOW.N_ADD_BLIP_FOR_ENTITY = { "MAP::ADD_BLIP_FOR_ENTITY", "h->i32" }
 SLOW.N_SET_BLIP_COLOUR = { "MAP::SET_BLIP_COLOUR", "buf,i32->" }
 
@@ -2789,6 +2796,78 @@ local function zone_start_bank_route(Z: any, P: any): boolean
 	return true
 end
 
+local function zone_unlock_doors_for_officers(Z: any): ()
+	if CFG.zone_officer_unlock_doors ~= true then return end
+	Z.door_unlock_scan_t = (Z.door_unlock_scan_t or 0.0) - math.max(0.0, Z.step or 0.0)
+	if Z.door_unlock_scan_t > 0.0 then return end
+	Z.door_unlock_scan_t = math.max(0.25, CFG.zone_officer_unlock_refresh or 0.75)
+
+	-- Snapshot VISE's currently streamed world doors once per scan, then compare
+	-- them with every responding officer. This avoids model-hash guesses and
+	-- only unlocks doors that are actually near a walking response unit.
+	local officer_positions = {}
+	for _, O in ipairs(Z.officers or {}) do
+		if (O.phase == "patrol" or O.phase == "combat") and zone_entity_exists(O.ped) then
+			local x, y, z = nat(N.GET_ENTITY_COORDS, O.ped, true)
+			if type(x) == "number" and type(y) == "number" and type(z) == "number" then
+				table.insert(officer_positions, { x = x, y = y, z = z })
+			end
+		end
+	end
+	if #officer_positions == 0 then return end
+
+	local ok_snapshot, count = pcall(vise.native.call,
+		SLOW.N_DOOR_SNAPSHOT[1], SLOW.N_DOOR_SNAPSHOT[2])
+	if not ok_snapshot or type(count) ~= "number" or count <= 0 then return end
+	Z.door_unlock_requested = Z.door_unlock_requested or {}
+	local unlocked_now = 0
+	local radius = math.max(2.0, CFG.zone_officer_unlock_radius or 9.0)
+	for index = 0, math.min(count, 512) - 1 do
+		local ok_id, door_id = pcall(vise.native.call,
+			SLOW.N_DOOR_SNAPSHOT_AT[1], SLOW.N_DOOR_SNAPSHOT_AT[2], index)
+		if ok_id and type(door_id) == "string" and door_id ~= "0x0000000000000000" then
+			local ok_info, found_info, flags = pcall(vise.native.call,
+				SLOW.N_DOOR_GET_INFO[1], SLOW.N_DOOR_GET_INFO[2], door_id)
+			if ok_info and found_info == true and type(flags) == "number" then
+				local is_locked = flags % 2 == 1
+				local is_permanent = flags == 0x01000001
+				local is_broken = bit32.band(flags, 0x280000) == 0x80000
+				if not is_locked then
+					Z.door_unlock_requested[door_id] = nil
+					
+				elseif not is_permanent and not is_broken and not Z.door_unlock_requested[door_id] then
+					local ok_pos, found_pos, dx, dy, dz = pcall(vise.native.call,
+						SLOW.N_DOOR_GET_POS[1], SLOW.N_DOOR_GET_POS[2], door_id)
+					if ok_pos and found_pos == true and type(dx) == "number" and type(dy) == "number" and type(dz) == "number" then
+						local nearest = math.huge
+						for _, at in ipairs(officer_positions) do
+							nearest = math.min(nearest, dist(dx, dy, dz, at.x, at.y, at.z))
+						end
+						if nearest <= radius then
+							-- Same proven door-system flags request used by BHM's vault
+							-- opener and VISE Open Access: clear lock bit 1 (mask=1,value=0).
+							local ok_unlock, unlock_err = pcall(vise.native.call,
+								N.DOOR_FLAGS[1], N.DOOR_FLAGS[2], door_id, true, 1, 0, 0)
+							if ok_unlock then
+								Z.door_unlock_requested[door_id] = true
+								unlocked_now += 1
+								log_(string.format("[bhm] responding officer unlocked nearby door bank=%d door=%s distance=%.1fm",
+									Z.i, door_id, nearest))
+							else
+								log_("[bhm] responding officer door unlock failed bank=" .. tostring(Z.i) .. " door=" .. door_id .. ": " .. tostring(unlock_err))
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	if unlocked_now > 0 then
+		log_(string.format("[bhm] officer door scan bank=%d unlocked=%d radius=%.1fm",
+			Z.i, unlocked_now, radius))
+	end
+end
+
 local function zone_update_officers(Z: any, player_ped: any, step: number): ()
 	Z.officers = Z.officers or {}
 	local px, py, pz = nil, nil, nil
@@ -2837,6 +2916,8 @@ local function zone_update_officers(Z: any, player_ped: any, step: number): ()
 			end
 		end
 	end
+	Z.step = step or 0.0
+	zone_unlock_doors_for_officers(Z)
 end
 
 local function zone_spawn_cruiser(Z: any, player_ped: unknown, step: number): ()
