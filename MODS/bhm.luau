@@ -2,7 +2,7 @@
 -- Copyright (c) 2026 the Bank Heist Mod authors. MIT License (see LICENSE). Needs VISE 1.2.0; the vault alarm hook is bhm-alarm-guard.asi.
 
 local RELEASE = true
-local MOD_VERSION = "1.0.21"
+local MOD_VERSION = "1.0.22"
 
 local CFG = {
 	dev_keys = false, -- Ctrl+Numpad set-up keys and Ctrl+arrow drill nudges (for mapping)
@@ -2560,26 +2560,33 @@ SLOW.panic_arrivals = SLOW.panic_arrivals or {}
 SLOW.panic_civilians = SLOW.panic_civilians or {}
 SLOW.panic_pending = SLOW.panic_pending or {}
 SLOW.panic_sweep_t = SLOW.panic_sweep_t or 0.0
--- GTA VI ped model keys use MM3-64 (MurmurHash3 x64_128 low 64), not JOAAT32.
+-- GTA VI ped model reference hashes are 32-bit JOAAT values. GET_ENTITY_MODEL
+-- is declared as u64 by VISE, so normalize its hexadecimal result to the low
+-- 32 bits before comparing. This also handles zero/sign-extended native returns.
 -- Bank security guard ped models (future reference):
--- s_f_x_aa_securityguardbank_00 = 0x19C1DCF503E4D576
--- s_m_x_aa_securityguardbank_00 = 0x7A0560E1931C1ECE
-local BANK_SECURITY_MODELS = { "0x19C1DCF503E4D576", "0x7A0560E1931C1ECE" }
+-- s_f_x_aa_securityguardbank_00 = 0xF15FE649
+-- s_m_x_aa_securityguardbank_00 = 0xD30E04EA
+local BANK_SECURITY_MODELS = {
+	j32("s_f_x_aa_securityguardbank_00"),
+	j32("s_m_x_aa_securityguardbank_00"),
+}
 local function normalize_model_key(model: any): string?
 	if type(model) == "string" then
 		local key = string.upper(model)
 		if string.sub(key, 1, 2) == "0X" then key = string.sub(key, 3) end
-		return "0x" .. key
+		if #key < 8 then key = string.rep("0", 8 - #key) .. key end
+		return string.sub(key, -8)
 	elseif type(model) == "number" then
-		return "0x" .. string.upper(string.format("%016X", model))
+		local low32 = math.floor(model) % 4294967296
+		return string.format("%08X", low32)
 	end
 	return nil
 end
-local function is_model_key_in_list(model: any, models: { string }): boolean
+local function is_model_key_in_list(model: any, models: { number }): boolean
 	local key = normalize_model_key(model)
 	if not key then return false end
 	for _, candidate in ipairs(models) do
-		if key == candidate then return true end
+		if normalize_model_key(candidate) == key then return true end
 	end
 	return false
 end
@@ -2597,16 +2604,16 @@ end
 
 -- Bank police model whitelist; BHM-spawned response officers are separately tracked.
 local BANK_COP_MODELS = {
-	"0x7C95F9DBF708E16F", -- s_m_y_cop_01
-	"0x11A40EB61C45B645", -- s_f_y_cop_01
-	"0x993CAB9CC73F3743", -- s_m_y_cop_02
-	"0xAB963A4AC508F173", -- s_m_y_hwaycop_01
-	"0x60793D4023042185", -- s_m_y_sheriff_01
-	"0x11BA88D81E87247E", -- s_f_y_sheriff_01
-	"0xF2FE7ADC88529D26", -- s_m_y_ranger_01
-	"0x17E21731D0DD3F4B", -- s_m_y_swat_01
-	"0xC991712C93ACF02B", -- s_m_y_cop_traffic_01
-	"0xB1A8EE377AEDB639", -- police
+	j32("s_m_y_cop_01"),
+	j32("s_f_y_cop_01"),
+	j32("s_m_y_cop_02"),
+	j32("s_m_y_hwaycop_01"),
+	j32("s_m_y_sheriff_01"),
+	j32("s_f_y_sheriff_01"),
+	j32("s_m_y_ranger_01"),
+	j32("s_m_y_swat_01"),
+	j32("s_m_y_cop_traffic_01"),
+	j32("police"),
 }
 local function is_bank_authorized_ped(ped): boolean
 	if is_bhm_response_officer(ped) then return true end
