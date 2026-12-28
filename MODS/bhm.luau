@@ -344,6 +344,7 @@ local N = {
 	ENTITY_EXISTS = { "ENTITY::DOES_ENTITY_EXIST", "h->b" },
 	IS_PED_A_PLAYER = { "PED::IS_PED_A_PLAYER", "h->b" },
 	GET_PED_RELATIONSHIP_GROUP_HASH = { "0x9D26A0FB82422FB7", "h->u32" },
+	IS_PED_ARMED = { "0xF5C1568E3496F097", "h,i32->b" },
 	TASK_FLEE_COORD = { "TASK::TASK_FLEE_COORD", "h,v3,i32,i32->" },
 	TASK_GUARD_CURRENT_POSITION = { "0x8D1C034BB5A75B85", "h,f32,f32,b->" },
 	NEAREST_SITE = { "0x9CC1940246AC4957", "v3,f32,b,b->u32" },
@@ -2600,15 +2601,19 @@ function SLOW.panic_bank_npcs(vi: number, v): ()
 				if type(px) == "number" and dist(px, py, pz, v.door.x, v.door.y, v.door.z) <= 35.0
 					and npc_in_bank_interior(vi, v, px, py, pz) then
 					local group = nat(N.GET_PED_RELATIONSHIP_GROUP_HASH, npc)
-					local police = group == 0xA49E591C -- COP relationship group (GTA VI-tested)
-					table.insert(SLOW.panic_queue, { ped = npc, x = v.door.x, y = v.door.y, z = v.door.z, bank = vi, police = police })
+					-- Protect bank security as well as COP-group officers: Guardia/security
+					-- guards use a separate relationship group, and armed guards may use
+					-- other groups depending on the bank's population setup.
+					local armed = nat(N.IS_PED_ARMED, npc, 7) == true
+					local security = group == 0xA49E591C or group == 0x2B2C5C38 or armed
+					table.insert(SLOW.panic_queue, { ped = npc, x = v.door.x, y = v.door.y, z = v.door.z, bank = vi, police = security })
 					queued += 1
 				end
 			end
 		end
 	end
 	SLOW.panic_total = SLOW.panic_total + queued
-	log_(string.format("bank panic: queued %d interior NPC(s) at bank %d from %d live peds (COP group officers are held alert)", queued, vi, #peds))
+	log_(string.format("bank panic: queued %d interior NPC(s) at bank %d from %d live peds (police/security-group and armed guards are held alert)", queued, vi, #peds))
 end
 
 vise.on_tick(function(_dt: number)
@@ -2620,7 +2625,7 @@ vise.on_tick(function(_dt: number)
 		if vise.native.handle_valid(item.ped) and nat(N.ENTITY_EXISTS, item.ped) == true then
 			local ok, err
 			if item.police then
-				-- Native officers stay inside and take a defensive alert posture.
+				-- Native police and bank security stay inside and take a defensive alert posture.
 				ok, err = pcall(vise.native.call, N.TASK_GUARD_CURRENT_POSITION[1], N.TASK_GUARD_CURRENT_POSITION[2],
 					item.ped, 8.0, 20.0, true)
 				if ok then
