@@ -29,7 +29,7 @@ local CFG = {
 	pc_radius = 1.2,               -- how close to the security PC you must be to cut the alarm there
 	pc_seconds = 4,                -- hold E this long at the security PC to cut the vault alarm
 	vault_scan_radius = 15.0,      -- cash piles within this distance mark a vault
-	heist_seconds = 90,           -- countdown after the alarm is cut (0 = off); at zero the bank alarm goes off
+	heist_seconds = 15,           -- countdown after the alarm is cut (0 = off); at zero the bank alarm goes off
 	red_zone_seconds = 600,        -- timer ran out while you were outside: how long the red zone stays on the bank
 	zone_blinks = 2,               -- how many times the red zone blinks when the timer runs out (0 = no blink)
 	zone_blink_speed = 0.15,       -- BLINK SPEED: seconds for each off and each on; smaller = faster
@@ -107,8 +107,8 @@ local CFG = {
 	bank_radius = 45.0,            -- only for vaults with no area points: "in the bank" within this distance of the door
 	debug_overlay = true,          -- boundary overlay on at every load; set false to keep it off
 	debug_key = "F10",             -- shows / hides the boundary debug overlay
-	protect_width = 4.27,          -- shield box (green) side to side, metres (14 ft)
-	protect_depth = 5.6,           -- shield box front to back, metres (about 18 ft, reaches the back wall)
+	protect_width = 4.27,          -- VAULT box (green) side to side, metres (14 ft)
+	protect_depth = 5.6,           -- VAULT box front to back, metres (about 18 ft, reaches the back wall)
 	protect_start = -0.1,          -- where the box begins: + is further into the vault, - is behind the door spot
 	protect_side = 0.0,            -- moves the box sideways, metres
 	reported_stars = 4,            -- not used: the game decides the stars for a witness call
@@ -2511,7 +2511,7 @@ end
 local MAP = { grab = false, page = "main", on = false, sel = 1, fire = nil :: string?, status = {} :: { string }, bank = "" }
 
 local SCAN_ACC = 0.0
--- the shield box starts at the vault's door spot and runs into the vault (the way the door spot faces)
+-- the VAULT box starts at the vault's door spot and runs into the vault (the way the door spot faces)
 function SLOW.in_box(v, x: number, y: number, z: number): boolean
 	local h = type(v.door.h) == "number" and v.door.h or 0
 	local bx, by, bz = SLOW.center(v, "box")
@@ -3482,7 +3482,7 @@ do
 			local CYAN, RED, PURPLE = { 40, 220, 255, f }, { 255, 50, 50, f }, { 200, 90, 255, f }
 			local WHITE = { 255, 255, 255, f }
 
-			-- shield box: same math as SLOW.in_box
+			-- VAULT box: same math as SLOW.in_box
 			local h = type(v.door.h) == "number" and v.door.h or 0
 			local fx, fy, ux, uy = -math.sin(h), math.cos(h), math.cos(h), math.sin(h)
 			local back, front = CFG.protect_start, CFG.protect_start + CFG.protect_depth
@@ -3519,7 +3519,7 @@ do
 			local d = dist(at.x, at.y, at.z, v.door.x, v.door.y, v.door.z)
 			local function yes(b: boolean): string return b and "  [INSIDE]" or "" end
 			local rows = {
-				{ GREEN, "SHIELD" .. yes(SLOW.in_box(v, at.x, at.y, at.z)) },
+				{ GREEN, "VAULT" .. yes(SLOW.in_box(v, at.x, at.y, at.z)) },
 				{ YELLOW, "DRILL" .. yes(SLOW.to(v, "door", at.x, at.y, at.z) <= CFG.door_radius) },
 				{ ORANGE, "CANCEL" .. yes(SLOW.to(v, "cancel", at.x, at.y, at.z) <= CFG.cancel_radius) },
 				{ CYAN, "PC" },
@@ -3813,7 +3813,7 @@ SLOW.PAGES = {
 	{ id = "door", name = "Vault door (location)", loc = true },
 	{ id = "pc", name = "Security PC (location)", loc = true },
 	{ id = "server", name = "Server rack (location)", loc = true },
-	{ id = "box", name = "Green shield box", sizes = { { "protect_width", "Width", 0.25, 1, 20 }, { "protect_depth", "Depth", 0.25, 1, 20 } } },
+	{ id = "box", name = "Green vault box", sizes = { { "protect_width", "Width", 0.25, 1, 20 }, { "protect_depth", "Depth", 0.25, 1, 20 } } },
 	{ id = "door", name = "Yellow drill start ring", sizes = { { "door_radius", "Radius", 0.25, 0.5, 5 } } },
 	{ id = "cancel", name = "Orange drill cancel ring", sizes = { { "cancel_radius", "Radius", 0.25, 0.5, 8 } } },
 	{ id = "pc", name = "Cyan security PC ring", sizes = { { "pc_radius", "Radius", 0.2, 0.4, 5 } } },
