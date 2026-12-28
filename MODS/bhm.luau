@@ -3,14 +3,13 @@
 
 local RELEASE = true
 local NpcDirector = require("npc_director") -- VISE v1.2.0 guarded civilian behavior presets
-local MOD_VERSION = "1.0.13"
+local MOD_VERSION = "1.0.12"
 
 -- BANK SECURITY GUARD PED MODELS (REFERENCE)
 -- Female: s_f_x_aa_securityguardbank_00
 -- Male:   s_m_x_aa_securityguardbank_00
--- Keep these exact model names for future guard detection/reference.
--- These bank security personnel are NOT civilians: never evacuate them.
--- When the player becomes wanted, they should enter a hostile/armed response state.
+-- These bank security personnel are NOT civilians and must be excluded from
+-- civilian evacuation; keep them at the bank in an alerted/armed response state.
 local CFG = {
 	dev_keys = false, -- Ctrl+Numpad set-up keys and Ctrl+arrow drill nudges (for mapping)
 	mapping_menu = false, -- F9 mapping menu (add or fix a vault yourself). Set true to turn it on
@@ -40,7 +39,7 @@ local CFG = {
 	civilian_evacuation_scan_seconds = 8.0, -- keep discovering civilians briefly after alarm activation
 	civilian_evacuation_scan_interval = 0.75, -- seconds between discovery passes
 	civilian_evacuation_max_peds = 64, -- per-bank tracking cap
-	civilian_redzone_reentry_block = false, -- civilians resume native wandering as soon as they leave the bank boundary
+	civilian_redzone_reentry_block = true, -- repeatedly drive civilians back out while the bank red zone is active
 	civilian_evacuation_reissue_seconds = 2.0, -- reassert flee task if an ambient scenario interrupts it
 	zone_patrol_refresh = 6.0,     -- seconds between police patrol/response dispatches in an active red zone
 	zone_cruisers_max = 3,         -- max active cruiser responses per red zone
@@ -71,7 +70,7 @@ local CFG = {
 		multi_zone = true,       -- every bank keeps its own red zone
 		zone_repeat = true,      -- going back into a red zone with no stars trips the alarm again
 		keep_heat = true,        -- switching character keeps countdowns and red zones
-	save_heat = true,        -- countdowns and red zones survive a script reload
+	save_heat = false,       -- countdowns and red zones are dropped on a script reload
 	multi_timer = true,      -- every robbed bank counts down; only the nearest is shown
 	timer_distance = true,   -- timer fades out away from the bank but keeps counting
 	no_interference = true,  -- an old red zone leaves police focus on the active robbery
@@ -2722,8 +2721,9 @@ end
 -- Bank security guards react directly to an actively wanted player.
 -- Runs on a coarse cadence and only scans while wanted, keeping idle cost negligible.
 SLOW.guard_hostile = SLOW.guard_hostile or { scan = 0.0, engaged = {} :: { [string]: boolean } }
-function SLOW.guard_hostile_tick(player_ped: string, px: number, py: number, pz: number, wanted: number, dt: number): ()
-	if type(wanted) ~= "number" or wanted <= 0 then
+function SLOW.guard_hostile_tick(player_ped: string, px: number, py: number, pz: number, active: boolean, dt: number): ()
+	if not active then
+		table.clear(SLOW.guard_hostile.engaged)
 		SLOW.guard_hostile.scan = 0.0
 		return
 	end
@@ -2819,7 +2819,7 @@ function SLOW.evac_tick(dt: number): ()
 end
 
 -- countdown, bottom right. seen: countdown started. rung: the alarm has gone off (cannot be cut again)
-SLOW.heist = { zones = {} :: { [number]: any }, timers = {} :: { [number]: number }, fires = {} :: { [number]: number }, vi = nil :: number?, left = 0.0, seen = {} :: { [number]: boolean }, rung = {} :: { [number]: boolean },
+SLOW.heist = { zones = {} :: { [number]: any }, responses = {} :: { [number]: any }, guard_bank = nil :: number?, timers = {} :: { [number]: number }, fires = {} :: { [number]: number }, vi = nil :: number?, left = 0.0, seen = {} :: { [number]: boolean }, rung = {} :: { [number]: boolean },
 	focus = nil :: number?, fire = nil :: number?, t = 0.0, w = 0, pin = 0.0, veil = 0.0 }
 SLOW.N_TRIGGER_ALARM = { "0x458EBEB961382E0A", "u32->" }
 SLOW.N_LAST_SEEN = { "0xF851225DB2846A9D", "i32,v3->" }
@@ -3220,6 +3220,22 @@ local function zone_spawn_cruiser(Z: any, player_ped: unknown, step: number): ()
 		Z.i, req, tostring(vehicle_model), sx, sy, sz, Z.x, Z.y, Z.z))
 end
 
+function SLOW.response_clear(i: number)
+	local R = SLOW.heist.responses[i]
+	if not R then return end
+	if R.spawn_state then
+		tracked_release(R.spawn_state.vehicle_req)
+		tracked_release(R.spawn_state.ped_req)
+	end
+	SLOW.heist.responses[i] = nil
+end
+function SLOW.response_make(i: number)
+	if not VAULTS[i] then return end
+	SLOW.response_clear(i)
+	local cx, cy, cz, r = SLOW.redzone_coords(i)
+	SLOW.heist.responses[i] = { i = i, x = cx, y = cy, z = cz, r = r, left = CFG.red_zone_seconds,
+		spawn_cooldown = 0.0, dispatch_destinations = {}, officers = {} }
+end
 function SLOW.zone_clear(only: number?)
 	for vi, Z in pairs(SLOW.heist.zones) do
 		if not only or vi == only then
@@ -3236,6 +3252,7 @@ function SLOW.zone_clear(only: number?)
 		end
 	end
 	if not only then
+		for i in pairs(SLOW.heist.responses) do SLOW.response_clear(i) end
 		debug_cop_esp_clear()
 	end
 end
@@ -3296,14 +3313,12 @@ function SLOW.zone_blink(Z, dt: number)
 		if type(Z.show) == "function" then Z.show() end
 	end
 end
-function SLOW.zone_make(i: number, dispatch_only: boolean?)
+function SLOW.zone_make(i: number)
 	local v = VAULTS[i]
-	if not v or (not dispatch_only and CFG.red_zone_seconds <= 0) then return end
+	if not v or CFG.red_zone_seconds <= 0 then return end
 	SLOW.zone_clear(if SLOW.fixed("multi_zone") then i else nil)
 	local cx, cy, cz, r = SLOW.redzone_coords(i)
-	local zone_lifetime = dispatch_only and math.max(60, tonumber(CFG.red_zone_seconds) or 600) or CFG.red_zone_seconds
-	local Z = { i = i, x = cx, y = cy, z = cz, r = r, left = zone_lifetime, armed = false, triggered = false,
-		dispatch_only = dispatch_only == true, blips = {} :: { number }, dispatch_destinations = {}, officers = {} }
+	local Z = { i = i, x = cx, y = cy, z = cz, r = r, left = CFG.red_zone_seconds, armed = false, triggered = false, blips = {} :: { number }, dispatch_destinations = {}, officers = {} }
 	local function red(what: string, ok: boolean, id: any)
 		if not ok or type(id) ~= "number" or id == 0 then
 			log_("red zone: " .. what .. " was not made: " .. tostring(id))
@@ -3328,14 +3343,11 @@ function SLOW.zone_make(i: number, dispatch_only: boolean?)
 	Z.show = function()
 		red("circle", pcall(vise.native.call, "MAP::BLIP_ADD_FOR_RADIUS", "u32,v3,f32,b->i32", LOOK.zone_style, cx, cy, cz, r, false))
 	end
-	if not Z.dispatch_only then Z.show() end
-	-- Dispatch-only records run police response without creating a visible/armed red zone.
-	-- Each visible red-zone blink is one "off" then one "on".
-	Z.flips, Z.flip_t, Z.blink_hidden = Z.dispatch_only and 0 or math.max(0, math.floor(CFG.zone_blinks or 2)) * 2, 0, false
+	Z.show()
+	-- each blink is one "off" then one "on"
+	Z.flips, Z.flip_t, Z.blink_hidden = math.max(0, math.floor(CFG.zone_blinks or 2)) * 2, 0, false
 	Z.patrol_t = CFG.zone_patrol_refresh or 6.0
 	Z.spawn_cooldown = 0.0
-	-- Inside-vault expiry already schedules the native alarm through T.fires.
-	Z.site_alarm_triggered = Z.dispatch_only
 	SLOW.heist.zones[i] = Z
 	if SLOW.save_heat then SLOW.save_heat() end
 end
@@ -3716,7 +3728,7 @@ local FAR = { on = false, t = 1.0, r = 75.0 }
 local EMPTY_LINES = {}
 local function quiet_here(x: number, y: number, z: number): boolean
 	if SLOW.debug then return false end
-	if SLOW.heist.vi or SLOW.heist.focus or next(SLOW.heist.zones) ~= nil or next(SLOW.heist.timers) ~= nil then return false end
+	if SLOW.heist.vi or SLOW.heist.focus or next(SLOW.heist.zones) ~= nil or next(SLOW.heist.responses) ~= nil or next(SLOW.heist.timers) ~= nil then return false end
 	if S.mode ~= "idle" or S.pending_open or HACK.on or HACK.done > 0 or MAP.on or CFG.dev_keys then return false end
 	if GUARD.on or GUARD.hold or #OPENED > 0 or ACQ.t > 0 or ACQ.m.t > 0 or S.toast_t > 0 or (S.obj_t or 0) > 0 then return false end
 	if next(S.robbed) ~= nil or next(S.alarm_off) ~= nil or next(S.footage_off) ~= nil then return false end
@@ -4670,9 +4682,7 @@ vise.on_tick(function(dt: number)
 		local rv = VAULTS[i]
 		if done and rv and SLOW.to(rv, "leave", x, y, z) > CFG.leave_radius then
 			S.robbed[i] = nil
-			-- A completed robbery with a live/expired heist timer must retain GTA's
-			-- native crime and witness pipeline; never auto-absolve that getaway.
-			if not S.reported and not S.job_wanted and not SLOW.heist.seen[i] and not SLOW.heist.rung[i] then
+			if not S.reported and not S.job_wanted then
 				SLOW.absolve_wait = true
 			end
 		end
@@ -4697,17 +4707,9 @@ vise.on_tick(function(dt: number)
 		if S.reported or nat(N.GET_WANTED, ped) ~= 0 then
 			S.job = nil
 		elseif S.calm >= 3.0 and nat(N.WITNESSES, ped) ~= true and not in_bank_interior(S.job, jv, x, y, z) then
-			local completed_robbery = S.robbed[S.job] == true
-				or SLOW.heist.seen[S.job] == true or SLOW.heist.rung[S.job] == true
 			S.job = nil
-			if completed_robbery then
-				-- Cutting the security PC must not erase GTA's native witness/crime
-				-- response after a successful vault robbery. Let the game decide stars.
-				log_("[bhm] getaway: preserving native crime/witness response after completed robbery")
-			else
-				SLOW.clean_crimes(ped, "left the bank unseen")
-				SLOW.clean_left = 15
-			end
+			SLOW.clean_crimes(ped, "left the bank unseen")
+			SLOW.clean_left = 15
 		end
 	end
 	do
@@ -4739,8 +4741,10 @@ vise.on_tick(function(dt: number)
 		end
 
 		local function ring(i: number, quiet: boolean?, from_zone: boolean?)
-			-- Do not start evacuation here: wait until the native bank/site alarm
-			-- has actually been triggered in the delayed T.fires handler below.
+			-- Evacuate civilians only when the actual bank alarm trips.
+			-- Runs for both inside-bank and outside-bank timer expiration.
+			SLOW.evac[i] = nil -- a finished run must not block the next robbery
+			SLOW.evac_start(i)
 			log_("bank alarm: vault " .. i)
 			if not quiet then -- quiet: no bank_zone.wav
 				local rv = VAULTS[i]
@@ -4752,10 +4756,6 @@ vise.on_tick(function(dt: number)
 			end
 			local other = from_zone and SLOW.fixed("no_interference") and next(T.timers) ~= nil and not T.timers[i]
 			T.timers[i], T.rung[i] = nil, true
-			-- The delayed native site-alarm request below is the alarm trigger for this bank.
-			-- Do not let the patrol refresh issue a duplicate native alarm later.
-			local active_zone = T.zones[i]
-			if active_zone then active_zone.site_alarm_triggered = true end
 			if not other then
 				T.focus = i
 				T.fires[i] = 1.2 -- wait for the alarm blocker to switch off
@@ -4779,19 +4779,14 @@ vise.on_tick(function(dt: number)
 				T.timers[i] = left - step
 			else
 				T.timers[i] = nil
-				-- The wanted response is reserved for the actual vault interior box,
-				-- not the bank lobby, sidewalk, or the broader bank-area polygon.
-				local inside_vault = SLOW.in_box(v, x, y, z)
-				local outside = not inside_vault
+				local outside = not SLOW.in_bank(v, x, y, z)
 				if outside then
-					SLOW.zone_make(i, false)
+					SLOW.zone_make(i)
 					SLOW.cctv_notice()
 				else
-					-- Inside the vault: dispatch police and award stars, but do not create
-					-- a visible red zone. Police deployment has its own dispatch-only record.
-					SLOW.zone_make(i, true)
-					-- Only expiry while physically inside the configured green vault box
-					-- awards the four-star vault response.
+					-- Timer expiry inside the bank is still a full vault-alarm
+					-- response. Do not rely on the native site alarm to award stars:
+					-- it can produce only one star depending on witness state.
 					-- Preserve any wanted level already above the configured target.
 					local alarm_wanted = math.max(w, CFG.wanted_on_alarm or 4)
 					if alarm_wanted > w then
@@ -4810,6 +4805,10 @@ vise.on_tick(function(dt: number)
 					end
 				end
 				ring(i)
+				if not outside then
+					T.guard_bank = i
+					SLOW.response_make(i)
+				end
 				if w == 0 and outside and nat(SLOW.N_IN_VEHICLE, ped, false) == true then
 					T.veil = 30.0
 				end
@@ -4831,8 +4830,19 @@ vise.on_tick(function(dt: number)
 		end
 		-- Evacuation is independent of red-zone creation and player distance.
 		SLOW.evac_tick(step)
-		-- Guards become hostile when the player is wanted within their local area.
-		SLOW.guard_hostile_tick(ped, x, y, z, w, step)
+		-- Guards turn hostile only if the countdown hit zero with the player inside.
+		local gb = T.guard_bank
+		if gb and not T.rung[gb] then gb, T.guard_bank = nil, nil end
+		SLOW.guard_hostile_tick(ped, x, y, z, gb ~= nil, step)
+		-- police sent to a bank whose timer ran out with the player inside (no red zone)
+		for i, R in pairs(T.responses) do
+			R.left -= step
+			if R.left <= 0 or T.zones[i] then
+				SLOW.response_clear(i)
+			elseif CFG.zone_patrol_enabled then
+				pcall(zone_spawn_cruiser, R, ped, step)
+			end
+		end
 		for zi, Z in pairs(T.zones) do
 			Z.left -= step
 			SLOW.zone_blink(Z, step)
@@ -4854,41 +4864,25 @@ vise.on_tick(function(dt: number)
 							local site = nat(N.NEAREST_SITE, zv.door.x, zv.door.y, zv.door.z, 60.0, false, false)
 							if type(site) == "number" and site ~= 0 then
 								nat(SLOW.N_TRIGGER_ALARM, site)
-								-- Native alarm activation starts civilian evacuation, but does not
-								-- itself grant wanted stars; red-zone entry handles that separately.
-								SLOW.evac_start(Z.i)
-								log_("[bhm] native bank alarm activated; evacuation started; wanted response deferred")
+								-- Alarm activation alone must NOT request wanted-level police response.
+								-- The existing red-zone entry check below is the sole trigger.
+								log_("[bhm] native bank alarm activated; wanted response deferred until red-zone entry")
 								Z.site_alarm_triggered = true
 							end
 						end
 					end
 				end
-				-- Dispatch-only records are for an inside-vault alarm response: cops deploy,
-				-- but there is no red-zone boundary to enter and no second wanted trigger.
-				if not Z.dispatch_only then
-					-- 2D radius only so approaching from >15m above/below still triggers.
-					local within = math.sqrt((x - Z.x) ^ 2 + (y - Z.y) ^ 2) <= Z.r
-					if not within then
-						Z.armed = true -- someone already inside the circle at zero has to leave it first
-					elseif Z.armed then
-						Z.armed = false
-						-- The wanted response belongs to red-zone entry, never merely to alarm activation.
-						if not Z.triggered or (SLOW.fixed("zone_repeat") and w < CFG.wanted_on_alarm) then
-							Z.triggered = true
-							local target_wanted = math.max(w, CFG.wanted_on_alarm or 4)
-							if target_wanted > w then
-								if GUARD.hold then
-									GUARD.hold = false
-									nat(N.SET_MAX_WANTED, (type(GUARD.max) == "number" and GUARD.max > 0) and GUARD.max or 5)
-									log_("[bhm] red-zone entry: released wanted-level cap")
-								end
-								nat(N.SET_MAX_WANTED, math.max(5, target_wanted))
-								nat(N.SET_WANTED, ped, target_wanted)
-								w = tonumber(nat(N.GET_WANTED, ped)) or target_wanted
-							end
-							ring(Z.i, not SLOW.in_box(VAULTS[Z.i], x, y, z), true)
-							log_(string.format("[bhm] red-zone entry: requested at least %d wanted stars; current=%d", target_wanted, w))
-						end
+				-- 2D radius only so approaching from >15m above/below still triggers
+				local within = math.sqrt((x - Z.x) ^ 2 + (y - Z.y) ^ 2) <= Z.r
+				if not within then
+					Z.armed = true -- someone already inside the circle at zero has to leave it first
+				elseif Z.armed then
+					Z.armed = false
+					-- first entry or re-entry with wanted level below target raises wanted level
+					if not Z.triggered or (SLOW.fixed("zone_repeat") and w < CFG.wanted_on_alarm) then
+						Z.triggered = true
+						nat(N.SET_WANTED, ped, math.max(w, CFG.wanted_on_alarm))
+						ring(Z.i, not SLOW.in_bank(VAULTS[Z.i], x, y, z), true)
 					end
 				end
 			end
@@ -4904,10 +4898,9 @@ vise.on_tick(function(dt: number)
 				if type(site) == "number" and site ~= 0 then
 					T.fires[i] = nil
 					nat(SLOW.N_TRIGGER_ALARM, site)
-						-- Native alarm activation is the evacuation gate. Wanted stars are
-						-- still handled separately: vault-box expiry or red-zone entry.
-						SLOW.evac_start(i)
-						log_(string.format("bank alarm: triggered site 0x%08X; civilian evacuation started", site))
+						-- Native alarm is independent of wanted response. The existing
+						-- red-zone entry check is the only place that raises wanted level.
+						log_(string.format("bank alarm: triggered site 0x%08X; wanted response deferred until red-zone entry", site))
 				else
 					T.fires[i] = 0.5 -- retry until bank interior streams in
 				end
@@ -5064,7 +5057,7 @@ function SLOW.save_heat()
 	-- Persist the configured duration so a CFG edit can invalidate stale saved countdowns.
 	local out = { clock = SLOW.game_time(), timer_duration = CFG.heist_seconds, zones = {}, timers = {}, timer_sound_played = TIMER_SND.played, timer_sound_vi = TIMER_SND.vi }
 	for i, Z in pairs(SLOW.heist.zones) do
-		table.insert(out.zones, { i = i, left = Z.left, triggered = Z.triggered, dispatch_only = Z.dispatch_only == true })
+		table.insert(out.zones, { i = i, left = Z.left, triggered = Z.triggered })
 	end
 	for i, left in pairs(SLOW.heist.timers) do
 		table.insert(out.timers, { i = i, left = left })
@@ -5098,13 +5091,9 @@ function SLOW.load_heat()
 	TIMER_SND.played = h.timer_sound_played == true
 	TIMER_SND.vi = h.timer_sound_vi
 	for _, e in h.zones or {} do
-		SLOW.zone_make(e.i, e.dispatch_only == true)
+		SLOW.zone_make(e.i)
 		local Z = SLOW.heist.zones[e.i]
-		if Z then
-			Z.left, Z.triggered, Z.flips = e.left, e.triggered, 0
-			Z.dispatch_only = e.dispatch_only == true
-			if Z.dispatch_only then Z.site_alarm_triggered = true end
-		end
+		if Z then Z.left, Z.triggered, Z.flips = e.left, e.triggered, 0 end
 	end
 end
 function SLOW.clear_heat()
@@ -5115,12 +5104,11 @@ function SLOW.clear_heat()
 	pcall(snd_stop)
 	local T = SLOW.heist
 	for _, t in { T.timers, T.fires, T.seen, T.rung, S.robbed, S.alarm_off, S.footage_off, S.vault_progress } do table.clear(t) end
-	T.vi, T.focus = nil, nil
+	T.vi, T.focus, T.guard_bank = nil, nil, nil
+	table.clear(SLOW.evac)
 	table.clear(SLOW.cooldown)
 	pcall(vise.storage.set, "cooldown", SLOW.cooldown)
 	SLOW.zone_clear()
-	if SLOW.evac then table.clear(SLOW.evac) end
-	if SLOW.guard_hostile then table.clear(SLOW.guard_hostile.engaged); SLOW.guard_hostile.scan = 0.0 end
 	SLOW.save_heat()
 end
 -- game date and time in seconds; a loaded save moves it
