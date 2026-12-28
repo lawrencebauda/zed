@@ -2797,16 +2797,17 @@ function SLOW.evac_tick(dt: number): ()
 							local inside_bank = SLOW.in_bank(v, px, py, pz)
 							local inside_zone = evac_inside_active_zone(bank_index, px, py)
 							if not inside_bank and not inside_zone then
-							-- Release after clearing both boundaries; restore ambient
-							-- wandering once, then stop tracking this civilian.
-							pcall(NpcDirector.set_ambient_wander, ped)
-							E.peds[ped] = nil
-							E.count = math.max(0, E.count - 1)
-						else
-							state.reissue = (state.reissue or 0.0) + 0.5
-							if state.reissue >= (CFG.civilian_evacuation_reissue_seconds or 2.0) then
-								state.reissue = 0.0
-								evac_order_flee(ped)
+								-- Release after clearing both boundaries; restore ambient
+								-- wandering once, then stop tracking this civilian.
+								pcall(NpcDirector.set_ambient_wander, ped)
+								E.peds[ped] = nil
+								E.count = math.max(0, E.count - 1)
+							else
+								state.reissue = (state.reissue or 0.0) + 0.5
+								if state.reissue >= (CFG.civilian_evacuation_reissue_seconds or 2.0) then
+									state.reissue = 0.0
+									evac_order_flee(ped)
+								end
 							end
 						end
 					end
@@ -2815,9 +2816,7 @@ function SLOW.evac_tick(dt: number): ()
 		end
 	end
 end
-end
-end
-end
+
 -- countdown, bottom right. seen: countdown started. rung: the alarm has gone off (cannot be cut again)
 SLOW.heist = { zones = {} :: { [number]: any }, timers = {} :: { [number]: number }, fires = {} :: { [number]: number }, vi = nil :: number?, left = 0.0, seen = {} :: { [number]: boolean }, rung = {} :: { [number]: boolean },
 	focus = nil :: number?, fire = nil :: number?, t = 0.0, w = 0, pin = 0.0, veil = 0.0 }
