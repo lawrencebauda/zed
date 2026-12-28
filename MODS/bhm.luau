@@ -43,6 +43,7 @@ local CFG = {
 	zone_officer_unlock_refresh = 0.50, -- seconds between incremental nearby-door scan batches (only when enabled)
 	zone_officer_unlock_batch = 4, -- maximum door records examined per game tick (keeps scans frame-safe)
 	zone_player_engage = true, -- engage wanted players inside this active red zone
+	panic_despawn_distance = 100.0, -- release evacuated civilians once they are this far from the player (metres)
 	-- notice shown when time runs out while you are outside the bank
 	cctv_notice = true,            -- false = no notice
 	cctv_notice_title = "Security",
@@ -346,6 +347,7 @@ local N = {
 	GET_PED_RELATIONSHIP_GROUP_HASH = { "0x9D26A0FB82422FB7", "h->u32" },
 	IS_PED_ARMED = { "0xF5C1568E3496F097", "h,i32->b" },
 	TASK_FLEE_COORD = { "TASK::TASK_FLEE_COORD", "h,v3,i32,i32->" },
+	SET_PED_AS_NO_LONGER_NEEDED = { "PED::SET_PED_AS_NO_LONGER_NEEDED", "h->" },
 	TASK_COWER = { "0x3EB1FE9E8E908E15", "h->" },
 	TASK_GUARD_CURRENT_POSITION = { "0x8D1C034BB5A75B85", "h,f32,f32,b->" },
 	TASK_GO_STRAIGHT_TO_COORD = { "0xD76B57B44F1E6F8B", "h,f32,f32,f32,f32,i32,f32,f32->" },
@@ -2558,6 +2560,7 @@ SLOW.panic_queue = SLOW.panic_queue or {}
 SLOW.panic_total = SLOW.panic_total or 0
 SLOW.panic_arrivals = SLOW.panic_arrivals or {}
 SLOW.panic_civilians = SLOW.panic_civilians or {}
+SLOW.panic_fleeing = SLOW.panic_fleeing or {}
 SLOW.panic_pending = SLOW.panic_pending or {}
 SLOW.panic_contained = SLOW.panic_contained or {}
 SLOW.panic_sweep_t = SLOW.panic_sweep_t or 0.0
@@ -2709,6 +2712,26 @@ vise.on_tick(function(_dt: number)
 				if bank and WORLD_HELPERS and type(WORLD_HELPERS.get_all_peds) == "function" then
 					local scan_ok, live_peds = pcall(WORLD_HELPERS.get_all_peds)
 					if scan_ok and type(live_peds) == "table" then
+						-- Evacuated civilians are released to the game's ambient cleanup
+						-- as soon as they leave the configured distance from the player.
+						local fleeing = SLOW.panic_fleeing[bank_index] or {}
+						local player_ped = player()
+						local qx, qy, qz = nat(N.GET_ENTITY_COORDS, player_ped, true)
+						if type(qx) == "number" then
+							for fleeing_ped in pairs(fleeing) do
+								if not vise.native.handle_valid(fleeing_ped) or nat(N.ENTITY_EXISTS, fleeing_ped) ~= true then
+									fleeing[fleeing_ped] = nil
+								else
+									local fx, fy, fz = nat(N.GET_ENTITY_COORDS, fleeing_ped, true)
+									if type(fx) ~= "number" or dist(fx, fy, fz, qx, qy, qz) >= (CFG.panic_despawn_distance or 100.0) then
+										pcall(vise.native.call, N.SET_PED_AS_NO_LONGER_NEEDED[1], N.SET_PED_AS_NO_LONGER_NEEDED[2], fleeing_ped)
+										fleeing[fleeing_ped] = nil
+										log_(string.format("bank evacuation: released civilian beyond %.0fm from player", CFG.panic_despawn_distance or 100.0))
+									end
+								end
+							end
+						end
+						SLOW.panic_fleeing[bank_index] = fleeing
 						SLOW.panic_civilians[bank_index] = SLOW.panic_civilians[bank_index] or {}
 						local handled = SLOW.panic_civilians[bank_index]
 						-- Forget civilians once they leave the interior, allowing a fresh
@@ -2769,6 +2792,10 @@ vise.on_tick(function(_dt: number)
 			else
 				ok, err = pcall(vise.native.call, N.TASK_FLEE_COORD[1], N.TASK_FLEE_COORD[2],
 					item.ped, item.x, item.y, item.z, 100, -1)
+				if ok then
+					SLOW.panic_fleeing[item.bank] = SLOW.panic_fleeing[item.bank] or {}
+					SLOW.panic_fleeing[item.bank][item.ped] = true
+				end
 				if not ok then
 					log_("bank panic: civilian evacuation task failed for bank " .. tostring(item.bank) .. ": " .. tostring(err))
 				end
