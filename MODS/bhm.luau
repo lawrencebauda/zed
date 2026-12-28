@@ -2919,7 +2919,10 @@ SLOW.N_SET_ENTITY_VISIBLE = { "ENTITY::SET_ENTITY_VISIBLE", "h,b->" }
 -- GTA VI native's final parameter is an integer (0), not a Lua boolean.
 SLOW.N_GET_CLOSEST_VEHICLE_NODE = { "PATH::GET_CLOSEST_VEHICLE_NODE_WITH_HEADING", "v3,buf,buf,i32,f32,i32->b" }
 -- GTA VI 1.0.2.1 entity blip native (8 VM arguments, not the legacy GTA V form).
-SLOW.N_BLIP_ADD_FOR_ENTITY = { "MAP::BLIP_ADD_FOR_ENTITY", "u32,h,u32,i32,v3,b->i32" }
+SLOW.N_BLIP_ADD_FOR_ENTITY = { "MAP::BLIP_ADD_FOR_ENTITY", "u32,h,u32,i32,v3,b->i32" } -- GTA VI currently returns 0 from plugin calls; retained only as reference.
+SLOW.N_BLIP_ADD_FOR_COORDS = { "MAP::BLIP_ADD_FOR_COORDS", "u32,v3->i32" }
+SLOW.N_BLIP_SET_ATTACHED_ENTITY = { "0x62918CED7CBC0752", "i32,h,i32,i32,b->i32" }
+SLOW.N_SET_BLIP_COORDS = { "MAP::SET_BLIP_COORDS", "i32,v3->b" }
 SLOW.N_SET_BLIP_SPRITE = { "MAP::SET_BLIP_SPRITE", "i32,u32,b->" }
 SLOW.N_ESP_WORLD_TO_SCREEN = { "GRAPHICS::GET_SCREEN_COORD_FROM_WORLD_COORD", "v3,buf,buf->b" }
 
@@ -3528,24 +3531,41 @@ local function zone_spawn_helicopter(Z: any, player_ped: any, step: number): ()
 			return
 		elseif status ~= "ready" then return end
 		H.vehicle, H.vehicle_req = entity, nil
-		-- GTA VI 1.0.2.1: entity blips need the complete 8-argument native signature.
-		-- Use the game's police style, then override its default ped icon with the helicopter icon.
-		local police_style = 0xA0ED772A -- joaat("blip_style_cop")
+		-- BLIP_ADD_FOR_ENTITY returns 0 from VISE/plugin calls on this GTA VI build.
+		-- Create a real map blip at the helicopter, give it the native heli sprite,
+		-- then attach it so the game keeps its on-screen/off-screen direction marker
+		-- following the aircraft. This is the same working point-blip attachment path
+		-- verified by Kerosene's GTA VI minimap-blip research.
+		local police_style = 0xE793A75A -- joaat("blip_style_cop_persistent")
 		local helicopter_icon = 0xF41EFBB0 -- joaat("blip_heli")
-		local blip_ok, blip_id = pcall(vise.native.call,
-			SLOW.N_BLIP_ADD_FOR_ENTITY[1], SLOW.N_BLIP_ADD_FOR_ENTITY[2],
-			police_style, H.vehicle, 0, 0, 0.0, 0.0, 0.0, false)
+		local hx, hy, hz = nat(N.GET_ENTITY_COORDS, H.vehicle, true)
+		local blip_ok, blip_id = false, 0
+		if type(hx) == "number" and type(hy) == "number" and type(hz) == "number" then
+			blip_ok, blip_id = pcall(vise.native.call,
+				SLOW.N_BLIP_ADD_FOR_COORDS[1], SLOW.N_BLIP_ADD_FOR_COORDS[2],
+				police_style, hx, hy, hz)
+		end
 		if blip_ok and type(blip_id) == "number" and blip_id > 0 then
 			H.blip = blip_id
 			local sprite_ok, sprite_err = pcall(vise.native.call,
-				SLOW.N_SET_BLIP_SPRITE[1], SLOW.N_SET_BLIP_SPRITE[2], blip_id, helicopter_icon, true)
+				SLOW.N_SET_BLIP_SPRITE[1], SLOW.N_SET_BLIP_SPRITE[2], blip_id, helicopter_icon, false)
 			if sprite_ok then
-				log_("[bhm] GTA VI police-style helicopter entity blip created with blip_heli sprite; bank=" .. tostring(Z.i))
+				local attach_ok, attached_id = pcall(vise.native.call,
+					SLOW.N_BLIP_SET_ATTACHED_ENTITY[1], SLOW.N_BLIP_SET_ATTACHED_ENTITY[2],
+					blip_id, H.vehicle, 0x48C76438, 0, true)
+				if attach_ok and type(attached_id) == "number" and attached_id > 0 then
+					H.blip, H.blip_attached, H.blip_attach_attempted = attached_id, true, true
+					log_("[bhm] native persistent police helicopter screen/map marker attached; sprite=blip_heli bank=" .. tostring(Z.i))
+				else
+					H.blip_attach_attempted = true
+					log_("[bhm] helicopter marker created; entity attachment unavailable, coordinate-follow fallback active: " .. tostring(attached_id))
+				end
 			else
-				log_("[bhm] helicopter blip created but sprite assignment failed: " .. tostring(sprite_err))
+				H.blip_attach_attempted = true
+				log_("[bhm] helicopter marker sprite assignment failed: " .. tostring(sprite_err))
 			end
 		else
-			log_("[bhm] GTA VI police helicopter entity blip creation failed: " .. tostring(blip_id))
+			log_("[bhm] GTA VI police helicopter point-blip creation failed: " .. tostring(blip_id))
 		end
 		-- The asynchronous Buzzard creation completes at H.sx/H.sy/H.sz (well above ground).
 		-- Start the engine immediately and spin the rotors before the pilot is created/seated.
@@ -3597,6 +3617,14 @@ local function zone_spawn_helicopter(Z: any, player_ped: any, step: number): ()
 		zone_helicopter_delete(H); Z.helicopter = nil
 		Z.helicopter_cooldown = CFG.zone_patrol_refresh or 5.0
 		return
+	end
+	-- If the attach native is unavailable in this VISE build, keep the same native
+	-- helicopter icon live by moving its point blip to the aircraft every tick.
+	if H.blip and H.blip > 0 and H.blip_attached ~= true then
+		local hx, hy, hz = nat(N.GET_ENTITY_COORDS, H.vehicle, true)
+		if type(hx) == "number" and type(hy) == "number" and type(hz) == "number" then
+			pcall(vise.native.call, SLOW.N_SET_BLIP_COORDS[1], SLOW.N_SET_BLIP_COORDS[2], H.blip, hx, hy, hz)
+		end
 	end
 	local wanted = 0
 	if player_ped and zone_entity_exists(player_ped) then wanted = tonumber(nat(N.GET_WANTED, player_ped)) or 0 end
