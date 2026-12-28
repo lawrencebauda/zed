@@ -2,7 +2,7 @@
 -- Copyright (c) 2026 the Bank Heist Mod authors. MIT License (see LICENSE). Needs VISE 0.6.0; the vault alarm hook is bhm-alarm-guard.asi.
 
 local RELEASE = true
-local MOD_VERSION = "1.0.14"
+local MOD_VERSION = "1.0.15"
 
 local CFG = {
 	dev_keys = false, -- Ctrl+Numpad set-up keys and Ctrl+arrow drill nudges (for mapping)
@@ -38,9 +38,9 @@ local CFG = {
 	zone_parking_separation = 22.0, -- minimum metres between cruiser parking nodes so units do not share an endpoint
 	zone_arrival_radius = 7.0, -- dismount only when cruiser is within this many metres of its assigned parking node
 	zone_foot_patrol_refresh = 24.0, -- seconds between foot patrol task refreshes
-	zone_officer_unlock_doors = true, -- responding officers automatically unlock ordinary locked doors near their patrol path
+	zone_officer_unlock_doors = false, -- OFF by default: world-door snapshots can cause severe VISE Luau hitches; enable only if needed
 	zone_officer_unlock_radius = 9.0, -- metres around a walking officer to check for doors to unlock
-	zone_officer_unlock_refresh = 0.05, -- seconds between small incremental nearby-door scan batches
+	zone_officer_unlock_refresh = 0.50, -- seconds between incremental nearby-door scan batches (only when enabled)
 	zone_officer_unlock_batch = 4, -- maximum door records examined per game tick (keeps scans frame-safe)
 	zone_player_engage = true, -- engage wanted players inside this active red zone
 	-- notice shown when time runs out while you are outside the bank
