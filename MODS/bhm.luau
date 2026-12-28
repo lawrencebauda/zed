@@ -5585,7 +5585,11 @@ vise.on_tick(function(dt: number)
 			if R.left <= 0 or T.zones[i] then
 				SLOW.response_clear(i)
 			elseif CFG.zone_patrol_enabled then
+				-- Inside-bank timer expiry uses a response record rather than a red-zone
+				-- record. Run the same native helicopter deployment/update against it so
+				-- the patrol Buzzard is not skipped merely because the player stayed inside.
 				pcall(zone_spawn_cruiser, R, ped, step)
+				pcall(zone_spawn_helicopter, R, ped, step)
 			end
 		end
 		for zi, Z in pairs(T.zones) do
