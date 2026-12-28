@@ -3139,22 +3139,45 @@ if UI then
 				local rotor = a > 0.01 and Draw.picture("bhm_images/heli_spin.png")
 				if not rotor then continue end
 
-				-- anything behind the camera is pushed towards the bottom of the screen
-				local angle = math.atan2(-(up + math.min(forward, 0.0)), right)
-				local x = Draw.width() * (0.5 + EDGE_X * math.cos(angle))
-				local y = Draw.height() * (0.5 + EDGE_Y * math.sin(angle))
+				-- Project the target direction onto the screen plane. This gives
+				-- a true 360-degree bearing, so the cue can sit on the top, bottom,
+				-- left, or right edge instead of collapsing toward the top.
+				local screen_dx, screen_dy
+				if forward > 0.1 then
+					local half_fov = math.tan(math.rad(fov) / 2)
+					local aspect = Draw.width() / Draw.height()
+					screen_dx = right / forward / (half_fov * aspect)
+					screen_dy = -up / forward / half_fov
+				else
+					-- Perspective reverses for a target behind the camera.
+					screen_dx, screen_dy = -right, up
+				end
+				local px_dir = screen_dx * Draw.width()
+				local py_dir = screen_dy * Draw.height()
+				local edge_tx = if math.abs(screen_dx) > 0.000001 then EDGE_X / math.abs(screen_dx) else math.huge
+				local edge_ty = if math.abs(screen_dy) > 0.000001 then EDGE_Y / math.abs(screen_dy) else math.huge
+				local edge_t = math.min(edge_tx, edge_ty)
+				if edge_t == math.huge then continue end
+				local cx, cy = Draw.width() * 0.5, Draw.height() * 0.5
+				local x = cx + px_dir * edge_t * 0.5
+				local y = cy + py_dir * edge_t * 0.5
+				-- Arrow artwork points upward at 0 degrees. Convert the screen
+				-- vector (right=0, down=90) into clockwise image rotation.
+				local arrow_heading = (math.deg(math.atan2(py_dir, px_dir)) + 90.0) % 360.0
 				local k = Draw.height() / 1080
 				local frame = math.floor(spin * 64) % 64
 				local u, v = ((frame % 8) * 128 + 2) / 1024, ((frame // 8) * 128 + 2) / 1024
 				uv[1], uv[2], uv[3], uv[4] = u, v, u + 124 / 1024, v + 124 / 1024
 				local size = 23 * k
 				Draw.image(rotor, x - size / 2, y - size / 2, size, size, { 255, 255, 255, a }, uv)
-				local arrow = m.above and Draw.picture("bhm_images/arrow.png")
+				local arrow = Draw.picture("bhm_images/arrow.png")
 				if arrow then
-					local w, h = 18 * k, 18 * k * 261 / 343
-					local ax, ay = x - w / 2, y - 19 * k - h / 2
-					Draw.image(arrow, ax + 1.0 * k, ay + 1.5 * k, w, h, { 0, 0, 0, 0.45 * a }, arrow_uv)
-					Draw.image(arrow, ax, ay, w, h, { 255, 255, 255, a }, arrow_uv)
+					local w, h = 22 * k, 22 * k * 261 / 343
+					-- Keep the arrow's pivot at the exact centre of the blip.
+					local ax, ay = x - w / 2, y - h / 2
+					Draw.image(arrow, ax + 1.0 * k, ay + 1.5 * k, w, h,
+						{ 0, 0, 0, 0.45 * a }, arrow_uv, arrow_heading)
+					Draw.image(arrow, ax, ay, w, h, { 255, 255, 255, a }, arrow_uv, arrow_heading)
 				end
 			end
 		end)
