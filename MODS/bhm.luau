@@ -3,7 +3,7 @@
 
 local RELEASE = true
 local NpcDirector = require("npc_director") -- VISE v1.2.0 guarded civilian behavior presets
-local MOD_VERSION = "1.0.14"
+local MOD_VERSION = "1.0.15"
 
 -- BANK SECURITY GUARD PED MODELS (REFERENCE)
 -- Female: s_f_x_aa_securityguardbank_00
@@ -45,7 +45,7 @@ local CFG = {
 	zone_patrol_refresh = 5.0,     -- seconds between police patrol/response dispatches in an active red zone
 	zone_cruisers_max = 3,         -- max active cruiser responses per red zone
 	zone_helicopter_enabled = true, -- spawn one native police helicopter to patrol each active bank red zone
-	zone_helicopter_model = "0x58FC7079F9A30ABA", -- GTA VI polmav / Police Maverick (verified MM3-64)
+	zone_helicopter_model = "0x964E35F77D2E6F77", -- buzzard (MM3-64 model key; VISE Menu vehicle model name: buzzard)
 	zone_helicopter_spawn_radius = 90.0, -- spawn the patrol aircraft this far outside the red-zone centre
 	zone_helicopter_altitude = 65.0, -- patrol waypoint height above the red-zone centre (metres)
 	zone_helicopter_spawn_altitude = 85.0, -- spawn the aircraft already airborne at this height above the red-zone centre
@@ -3367,7 +3367,8 @@ local function zone_spawn_cruiser(Z: any, player_ped: unknown, step: number): ()
 end
 
 
--- One non-combat Police Maverick patrol per active red zone.
+-- One non-combat Buzzard patrol per active red zone.
+-- Vehicle and pilot use the exact VISE Menu model selections supplied for the police helicopter.
 -- Patrol uses successive elevated coordinate missions around the zone; no player/entity target is assigned.
 local function zone_helicopter_delete(H: any): ()
 	if not H then return end
@@ -3426,12 +3427,12 @@ local function zone_spawn_helicopter(Z: any, step: number): ()
 			CFG.zone_helicopter_model or "0x58FC7079F9A30ABA", sx, sy, sz, angle + math.pi)
 		if not req_ok or type(req) ~= "number" or req == 0 then
 			Z.helicopter_cooldown = CFG.zone_patrol_refresh or 5.0
-			log_("[bhm] Police Maverick spawn request failed for bank " .. tostring(Z.i) .. ": " .. tostring(req))
+			log_("[bhm] Buzzard async vehicle spawn request failed for bank " .. tostring(Z.i) .. ": " .. tostring(req))
 			return
 		end
 		Z.helicopter = { vehicle_req = req, sx = sx, sy = sy, sz = sz, heading = angle + math.pi,
 			patrol_index = 0, patrol_timer = 0.0 }
-		log_("[bhm] Police Maverick tracked spawn requested for bank " .. tostring(Z.i))
+		log_("[bhm] Buzzard async vehicle spawn requested for bank " .. tostring(Z.i) .. " at " .. string.format("(%.1f, %.1f, %.1f)", sx, sy, sz))
 		return
 	end
 	if not H.vehicle then
@@ -3439,7 +3440,7 @@ local function zone_spawn_helicopter(Z: any, step: number): ()
 		if status == "failed" then
 			zone_helicopter_delete(H); Z.helicopter = nil
 			Z.helicopter_cooldown = CFG.zone_patrol_refresh or 5.0
-			log_("[bhm] Police Maverick model rejected for bank " .. tostring(Z.i))
+			log_("[bhm] Buzzard vehicle model rejected by VISE tracked async spawner for bank " .. tostring(Z.i))
 			return
 		elseif status ~= "ready" then return end
 		H.vehicle, H.vehicle_req = entity, nil
@@ -3453,13 +3454,13 @@ local function zone_spawn_helicopter(Z: any, step: number): ()
 			log_("[bhm] Police Maverick startup native failed for bank " .. tostring(Z.i)
 				.. ": engine=" .. tostring(engine_err) .. " rotors=" .. tostring(rotor_err))
 		end
-		local pilot_model = COP_PED_MODELS[1]
+		local pilot_model = "0xE666670D0D0827CF" -- s_m_x_vd_policehelicopter_00 (exact VISE Menu ped model key)
 		local ok, req = pcall(vise.native.call, SLOW.N_CREATE_PED_TRACKED[1], SLOW.N_CREATE_PED_TRACKED[2],
 			pilot_model, H.sx, H.sy, H.sz, H.heading)
 		if not ok or type(req) ~= "number" or req == 0 then
 			zone_helicopter_delete(H); Z.helicopter = nil
 			Z.helicopter_cooldown = CFG.zone_patrol_refresh or 5.0
-			log_("[bhm] Police Maverick pilot spawn request failed for bank " .. tostring(Z.i))
+			log_("[bhm] Buzzard pilot async spawn request failed (s_m_x_vd_policehelicopter_00) for bank " .. tostring(Z.i))
 			return
 		end
 		H.pilot_req = req
@@ -3470,7 +3471,7 @@ local function zone_spawn_helicopter(Z: any, step: number): ()
 		if status == "failed" then
 			zone_helicopter_delete(H); Z.helicopter = nil
 			Z.helicopter_cooldown = CFG.zone_patrol_refresh or 5.0
-			log_("[bhm] Police Maverick pilot creation failed for bank " .. tostring(Z.i))
+			log_("[bhm] Buzzard pilot creation failed (s_m_x_vd_policehelicopter_00) for bank " .. tostring(Z.i))
 			return
 		elseif status ~= "ready" then return end
 		H.pilot, H.pilot_req = entity, nil
@@ -3484,7 +3485,7 @@ local function zone_spawn_helicopter(Z: any, step: number): ()
 			Z.helicopter_cooldown = CFG.zone_patrol_refresh or 5.0
 			return
 		end
-		log_("[bhm] native Police Maverick airborne patrol started for bank " .. tostring(Z.i))
+		log_("[bhm] native Buzzard airborne police patrol started; pilot=s_m_x_vd_policehelicopter_00 bank=" .. tostring(Z.i))
 		return
 	end
 	if not zone_entity_exists(H.vehicle) or not zone_entity_exists(H.pilot) then
