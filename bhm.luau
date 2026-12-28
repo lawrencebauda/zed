@@ -2756,7 +2756,7 @@ local function zone_start_bank_route(Z: any, P: any): boolean
 	log_(string.format("[bhm] dispatch road node bank=%d slot=%d node=(%.1f,%.1f,%.1f) heading=%.1f",
 		Z.i, slot, target_x, target_y, target_z, target_h or 0.0))
 	local ok_task, task_err = pcall(vise.native.call, SLOW.N_TASK_VEH_DRIVE[1], SLOW.N_TASK_VEH_DRIVE[2],
-		P.driver, P.vehicle, target_x, target_y, target_z, CFG.zone_cruiser_speed or 38.0, 1, P.vehicle_model, 0, 5.0, -1.0)
+		P.driver, P.vehicle, target_x, target_y, target_z, CFG.zone_cruiser_speed or 38.0, 1, P.vehicle_model, 1074528293, 5.0, -1.0)
 	if not ok_task then
 		log_("[bhm] bank road-node drive task failed: " .. tostring(task_err))
 		P.route_started = false
@@ -2871,7 +2871,7 @@ local function zone_spawn_cruiser(Z: any, player_ped: unknown, step: number): ()
 				table.insert(Z.cops, P.driver)
 				Z.officers = Z.officers or {}
 				if not P.officer_recorded then
-					table.insert(Z.officers, { ped = P.driver, vehicle = P.vehicle, phase = "driving", timer = 0.0, patrol_timer = 0.0 })
+					table.insert(Z.officers, { ped = P.driver, vehicle = P.vehicle, target_x = P.target_x, target_y = P.target_y, target_z = P.target_z, phase = "driving", timer = 0.0, patrol_timer = 0.0 })
 					P.officer_recorded = true
 				end
 				if SLOW.debug == true then
