@@ -3160,7 +3160,6 @@ if UI then
 							draw_rotated(true)
 							draw_rotated(false)
 						end
-						end
 					end
 				end
 			end
