@@ -3568,6 +3568,8 @@ local function zone_spawn_helicopter(Z: any, player_ped: any, step: number): ()
 			Z.helicopter_cooldown = CFG.zone_patrol_refresh or 5.0
 		end
 	end
+end
+
 function SLOW.response_clear(i: number)
 	local R = SLOW.heist.responses[i]
 	if not R then return end
