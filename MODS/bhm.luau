@@ -3149,12 +3149,16 @@ if UI then
 				uv[1], uv[2], uv[3], uv[4] = u, v, u + 124 / 1024, v + 124 / 1024
 				local size = 23 * k
 				Draw.image(rotor, x - size / 2, y - size / 2, size, size, { 255, 255, 255, a }, uv)
-				local arrow = m.above and Draw.picture("bhm_images/arrow.png")
+				-- The screen centre is the bearing origin. The PNG's unrotated
+				-- artwork points up, so rotate it from that reference to the
+				-- marker's screen-space direction (right/left/up/down/diagonals).
+				local arrow = Draw.picture("bhm_images/arrow.png")
 				if arrow then
 					local w, h = 18 * k, 18 * k * 261 / 343
-					local ax, ay = x - w / 2, y - 19 * k - h / 2
-					Draw.image(arrow, ax + 1.0 * k, ay + 1.5 * k, w, h, { 0, 0, 0, 0.45 * a }, arrow_uv)
-					Draw.image(arrow, ax, ay, w, h, { 255, 255, 255, a }, arrow_uv)
+					local arrow_heading = (math.deg(angle) + 90) % 360
+					local ax, ay = x - w / 2, y - h / 2
+					Draw.image(arrow, ax + 1.0 * k, ay + 1.5 * k, w, h, { 0, 0, 0, 0.45 * a }, arrow_uv, arrow_heading)
+					Draw.image(arrow, ax, ay, w, h, { 255, 255, 255, a }, arrow_uv, arrow_heading)
 				end
 			end
 		end)
