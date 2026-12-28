@@ -347,6 +347,7 @@ local N = {
 	IS_PED_ARMED = { "0xF5C1568E3496F097", "h,i32->b" },
 	TASK_FLEE_COORD = { "TASK::TASK_FLEE_COORD", "h,v3,i32,i32->" },
 	TASK_GUARD_CURRENT_POSITION = { "0x8D1C034BB5A75B85", "h,f32,f32,b->" },
+	TASK_GO_STRAIGHT_TO_COORD = { "0xD76B57B44F1E6F8B", "h,f32,f32,f32,f32,i32,f32,f32->" },
 	NEAREST_SITE = { "0x9CC1940246AC4957", "v3,f32,b,b->u32" },
 	RESET_SITE = { "0xEF59D745E01C1081", "u32->" },
 	SET_VISIBLE = { "0x37B27ED0E86B4B03", "h,b->" },
@@ -2554,6 +2555,7 @@ end
 SLOW.panic_started = SLOW.panic_started or {}
 SLOW.panic_queue = SLOW.panic_queue or {}
 SLOW.panic_total = SLOW.panic_total or 0
+SLOW.panic_arrivals = SLOW.panic_arrivals or {}
 -- The ped-list model name for bank security is "securityguardbank".
 -- Resolve it through VISE's JOAAT helper so the model check is exact.
 local BANK_SECURITY_MODEL = j32("securityguardbank")
@@ -2606,11 +2608,23 @@ function SLOW.panic_bank_npcs(vi: number, v): ()
 					and npc_in_bank_interior(vi, v, px, py, pz) then
 					local model = nat(N.GET_ENTITY_MODEL, npc)
 					local is_security = type(model) == "number" and model == BANK_SECURITY_MODEL
-					-- Security guards are explicitly identified by the ped-list model.
-					-- Keep all other interior occupants on the existing non-flee alert
-					-- posture too, so no bank NPC is accidentally sent running.
+					-- Give each interior NPC a separate nearby defensive position. Sample
+					-- around their current location and reject points outside this bank.
+					local tx, ty, tz = px, py, pz
+					for attempt = 1, 12 do
+						local angle = math.random() * math.pi * 2
+						local radius = 2.0 + math.random() * 4.0
+						local cx, cy = px + math.cos(angle) * radius, py + math.sin(angle) * radius
+						if npc_in_bank_interior(vi, v, cx, cy, pz) then
+							tx, ty = cx, cy
+							break
+						end
+					end
+					-- Keep all interior occupants from fleeing, but spread their defensive
+					-- destinations instead of sending the whole group toward one point.
 					table.insert(SLOW.panic_queue, {
 						ped = npc, x = v.door.x, y = v.door.y, z = v.door.z,
+						tx = tx, ty = ty, tz = tz,
 						bank = vi, police = true, security = is_security
 					})
 					queued += 1
@@ -2632,17 +2646,14 @@ vise.on_tick(function(_dt: number)
 		if vise.native.handle_valid(item.ped) and nat(N.ENTITY_EXISTS, item.ped) == true then
 			local ok, err
 			if item.police then
-				-- Native police and bank security stay inside and take a defensive alert posture.
-				ok, err = pcall(vise.native.call, N.TASK_GUARD_CURRENT_POSITION[1], N.TASK_GUARD_CURRENT_POSITION[2],
-					item.ped, 8.0, 20.0, true)
+				-- First move each NPC to its own nearby point; a later tick converts
+				-- that individual destination into a defensive hold position.
+				ok, err = pcall(vise.native.call, N.TASK_GO_STRAIGHT_TO_COORD[1], N.TASK_GO_STRAIGHT_TO_COORD[2],
+					item.ped, item.tx, item.ty, item.tz, 1.0, 10000, -1.0, 0.25)
 				if ok then
-					if item.security then
-						log_("bank panic: securityguardbank guard alerted and holding defensive position at bank " .. tostring(item.bank))
-					else
-						log_("bank panic: native bank occupant alerted and holding position at bank " .. tostring(item.bank))
-					end
+					table.insert(SLOW.panic_arrivals, { ped = item.ped, bank = item.bank, security = item.security, tx = item.tx, ty = item.ty, tz = item.tz, age = 0.0 })
 				else
-					log_("bank panic: could not alert bank occupant at bank " .. tostring(item.bank) .. ": " .. tostring(err))
+					log_("bank panic: unique defensive move failed at bank " .. tostring(item.bank) .. ": " .. tostring(err))
 				end
 			else
 				ok, err = pcall(vise.native.call, N.TASK_FLEE_COORD[1], N.TASK_FLEE_COORD[2],
@@ -2653,8 +2664,34 @@ vise.on_tick(function(_dt: number)
 			end
 		end
 	end
-	if processed > 0 and #queue == 0 then
-		log_(string.format("bank panic: alert/hold tasks processed for %d interior NPC(s); no flee tasks issued", SLOW.panic_total))
+	-- Finish the movement stage independently so the guard task does not cancel
+	-- the walk to each NPC's unique destination.
+	local arrivals = SLOW.panic_arrivals
+	local finalized = 0
+	for i = #arrivals, 1, -1 do
+		if finalized >= 8 then break end
+		local item = arrivals[i]
+		if not vise.native.handle_valid(item.ped) or nat(N.ENTITY_EXISTS, item.ped) ~= true then
+			table.remove(arrivals, i)
+		else
+			item.age = item.age + (_dt or 0.016)
+			local px, py, pz = nat(N.GET_ENTITY_COORDS, item.ped, true)
+			if type(px) == "number" and (dist(px, py, pz, item.tx, item.ty, item.tz) <= 1.35 or item.age >= 15.0) then
+				local ok, err = pcall(vise.native.call, N.TASK_GUARD_CURRENT_POSITION[1], N.TASK_GUARD_CURRENT_POSITION[2],
+					item.ped, 8.0, 20.0, true)
+				if ok then
+					log_(string.format("bank panic: %s reached individual defensive position at bank %s",
+						item.security and "securityguardbank" or "native NPC", tostring(item.bank)))
+				else
+					log_("bank panic: could not set defensive hold at bank " .. tostring(item.bank) .. ": " .. tostring(err))
+				end
+				table.remove(arrivals, i)
+				finalized += 1
+			end
+		end
+	end
+	if processed > 0 and #queue == 0 and #arrivals == 0 then
+		log_(string.format("bank panic: %d interior NPC(s) assigned individual defensive positions; no flee tasks issued", SLOW.panic_total))
 	end
 end)
 
