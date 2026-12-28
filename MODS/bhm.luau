@@ -3088,12 +3088,13 @@ local function responding_unit_esp_sync(): ()
 	SLOW.helicopter_path_esp_items = heli_path_items
 end
 
--- Police helicopter direction indicator: fixed at screen centre, rotates toward the
--- helicopter's camera-relative bearing, and fades as the helicopter enters view.
+-- Police helicopter off-screen blip: points the way while the helicopter is out of view,
+-- fades as the camera turns to it, and is gone once the helicopter itself is on screen.
 if UI then
 	pcall(function()
 		local RANGE_FADE_SECONDS = 0.6 -- fade when entering / leaving the recognition radius
 		local TURN_FADE_BAND = 0.8 -- fade distance outside the screen edge, in half-screens
+		local EDGE_X, EDGE_Y = 0.42, 0.375 -- how far from screen centre the blip sits
 		local SPIN_RPS = 1.5 -- rotor turns per second
 		local CAM_POS = { "CAMERA::GET_FINAL_RENDERED_CAM_COORD", "->v3" }
 		local CAM_ROT = { "CAMERA::GET_FINAL_RENDERED_CAM_ROT", "i32->v3" }
@@ -3138,41 +3139,22 @@ if UI then
 				local rotor = a > 0.01 and Draw.picture("bhm_images/heli_spin.png")
 				if not rotor then continue end
 
-				-- Project the target direction onto the screen plane to calculate
-				-- the arrow's 360-degree rotation while the indicator stays centred.
-				local screen_dx, screen_dy
-				if forward > 0.1 then
-					local half_fov = math.tan(math.rad(fov) / 2)
-					local aspect = Draw.width() / Draw.height()
-					screen_dx = right / forward / (half_fov * aspect)
-					screen_dy = -up / forward / half_fov
-				else
-					-- Perspective reverses for a target behind the camera.
-					screen_dx, screen_dy = -right, up
-				end
-				local px_dir = screen_dx * Draw.width()
-				local py_dir = screen_dy * Draw.height()
-				if math.abs(px_dir) + math.abs(py_dir) < 0.000001 then continue end
-				-- The helicopter indicator is a fixed-screen-centre compass:
-				-- both the rotor and arrow pivot stay at the exact screen centre.
-				local x, y = Draw.width() * 0.5, Draw.height() * 0.5
-				-- Arrow artwork points upward at 0 degrees. Rotate it toward
-				-- the helicopter's camera-relative bearing.
-				local arrow_heading = (math.deg(math.atan2(py_dir, px_dir)) + 90.0) % 360.0
+				-- anything behind the camera is pushed towards the bottom of the screen
+				local angle = math.atan2(-(up + math.min(forward, 0.0)), right)
+				local x = Draw.width() * (0.5 + EDGE_X * math.cos(angle))
+				local y = Draw.height() * (0.5 + EDGE_Y * math.sin(angle))
 				local k = Draw.height() / 1080
 				local frame = math.floor(spin * 64) % 64
 				local u, v = ((frame % 8) * 128 + 2) / 1024, ((frame // 8) * 128 + 2) / 1024
 				uv[1], uv[2], uv[3], uv[4] = u, v, u + 124 / 1024, v + 124 / 1024
 				local size = 23 * k
 				Draw.image(rotor, x - size / 2, y - size / 2, size, size, { 255, 255, 255, a }, uv)
-				local arrow = Draw.picture("bhm_images/arrow.png")
+				local arrow = m.above and Draw.picture("bhm_images/arrow.png")
 				if arrow then
-					local w, h = 22 * k, 22 * k * 261 / 343
-					-- Keep the arrow's pivot at the exact centre of the blip.
-					local ax, ay = x - w / 2, y - h / 2
-					Draw.image(arrow, ax + 1.0 * k, ay + 1.5 * k, w, h,
-						{ 0, 0, 0, 0.45 * a }, arrow_uv, arrow_heading)
-					Draw.image(arrow, ax, ay, w, h, { 255, 255, 255, a }, arrow_uv, arrow_heading)
+					local w, h = 18 * k, 18 * k * 261 / 343
+					local ax, ay = x - w / 2, y - 19 * k - h / 2
+					Draw.image(arrow, ax + 1.0 * k, ay + 1.5 * k, w, h, { 0, 0, 0, 0.45 * a }, arrow_uv)
+					Draw.image(arrow, ax, ay, w, h, { 255, 255, 255, a }, arrow_uv)
 				end
 			end
 		end)
