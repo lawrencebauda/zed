@@ -23,7 +23,7 @@ local CFG = {
 	pc_radius = 1.2,               -- how close to the security PC you must be to cut the alarm there
 	pc_seconds = 4,                -- hold E this long at the security PC to cut the vault alarm
 	vault_scan_radius = 15.0,      -- cash piles within this distance mark a vault
-	heist_seconds = 15,           -- countdown after the alarm is cut (0 = off); at zero the bank alarm goes off
+	heist_seconds = 120,           -- countdown after the alarm is cut (0 = off); at zero the bank alarm goes off
 	red_zone_seconds = 600,        -- timer ran out while you were outside: how long the red zone stays on the bank
 	zone_blinks = 2,               -- how many times the red zone blinks when the timer runs out (0 = no blink)
 	zone_blink_speed = 0.15,       -- BLINK SPEED: seconds for each off and each on; smaller = faster
@@ -2248,9 +2248,8 @@ local function open_vault(ped, vi: number): ()
 	SLOW.cooldown[tostring(vi)] = _now + CFG.robbery_cooldown_seconds
 	pcall(vise.storage.set, "cooldown", SLOW.cooldown)
 	if not S.alarm_off[vi] and not SLOW.heist.rung[vi] then
-		local cur_w = nat(N.GET_WANTED, ped)
-		local cur_n = type(cur_w) == "number" and cur_w or 0
-		nat(N.SET_WANTED, ped, math.max(cur_n, CFG.wanted_on_alarm))
+		-- Opening an armed vault starts the alarm/countdown only. Wanted stars
+		-- are granted exclusively by the active red-zone entry handler below.
 		ACQ.tell(TEXT.vault_open, TEXT.vault_alarm, true, TEXT.vault_alarm_long)
 	else
 		ACQ.tell(TEXT.vault_open, TEXT.vault_silent, false, TEXT.vault_silent_long)
