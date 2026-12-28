@@ -48,7 +48,6 @@ local CFG = {
 	zone_helicopter_model = "0x964E35F77D2E6F77", -- buzzard (MM3-64 model key; VISE Menu vehicle model name: buzzard)
 	zone_helicopter_range_multiplier = 1.0, -- HELICOPTER FLIGHT RANGE: scales horizontal spawn distance and patrol-orbit radius (1.0 = default, 2.0 = 2x, 0.5 = half)
 	zone_helicopter_spawn_radius = 90.0, -- base distance outside the red-zone centre; scaled by zone_helicopter_range_multiplier
-	zone_helicopter_altitude = 36.0, -- BASE patrol height above the bank centre; runtime adapts this to red-zone size
 	zone_helicopter_spawn_altitude = 48.0, -- initial airborne spawn height above the bank centre
 	zone_helicopter_min_clearance = 55, -- legacy setting; use zone_helicopter_max_height/min_height below
 	zone_helicopter_patrol_radius = 48.0, -- legacy radius; use zone_helicopter_orbit_radius for the exact flight path
@@ -3421,7 +3420,7 @@ end
 
 -- One non-combat Buzzard patrol per active red zone.
 -- Vehicle and pilot use the exact VISE Menu model selections supplied for the police helicopter.
--- Patrol uses successive elevated coordinate missions around the zone; no player/entity target is assigned.
+-- Patrol uses the native circular-coordinate mission; wanted state switches to live player pursuit.
 local function zone_helicopter_delete(H: any): ()
 	if not H then return end
 	tracked_release(H.vehicle_req)
