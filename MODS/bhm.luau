@@ -3226,7 +3226,12 @@ if UI then
 			if UI.busy and UI.busy() then return end
 			local Draw = UI.draw
 			spin = (spin + dt * SPIN_RPS) % 1.0
-			for _, Z in pairs(SLOW.heist and SLOW.heist.zones or {}) do
+			-- The same custom off-screen rotor/arrow effect must cover both
+			-- ordinary red-zone patrols and timer-expiry response patrols.
+			-- Inside-bank expiry stores its helicopter under heist.responses, not zones.
+			local heist = SLOW.heist
+			for _, records in ipairs({ heist and heist.zones or {}, heist and heist.responses or {} }) do
+			for _, Z in pairs(records) do
 				local H = Z.helicopter
 				local m = H and H.mark
 				if not m or not zone_entity_exists(H.vehicle) then continue end
@@ -3286,6 +3291,7 @@ if UI then
 					-- Single-pass arrow rendering: no offset shadow sprite.
 					Draw.image(arrow, ax, ay, s, s, { 255, 255, 255, a }, arrow_uv)
 				end
+			end
 			end
 		end)
 	end)
