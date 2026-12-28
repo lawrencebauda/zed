@@ -2833,7 +2833,7 @@ local function zone_spawn_cruiser(Z: any, player_ped: unknown, step: number): ()
 	if P then
 		if not P.vehicle then
 			local status, entity = tracked_poll(P.vehicle_req)
-			if status == "failed" then zone_spawn_fail(Z, "vehicle request rejected (model=0x006FB8715D528CAE; request result state=3)") return end
+			if status == "failed" then zone_spawn_fail(Z, "vehicle request rejected (model=0x1FD2CC6C; request result state=3)") return end
 			if status == "ready" then
 				P.vehicle, P.vehicle_req = entity, nil
 				-- Fixed VISE Menu Buffalo model: do not cycle police presets/variants.
@@ -2917,7 +2917,7 @@ local function zone_spawn_cruiser(Z: any, player_ped: unknown, step: number): ()
 	local ok_req, req = pcall(vise.native.call, SLOW.N_CREATE_VEHICLE_TRACKED[1], SLOW.N_CREATE_VEHICLE_TRACKED[2],
 		vehicle_model, sx, sy, sz, heading)
 	if not ok_req or type(req) ~= "number" or req == 0 then
-		zone_spawn_fail(Z, "VISE::_CREATE_VEHICLE_TRACKED refused request; model=0x006FB8715D528CAE; result="
+		zone_spawn_fail(Z, "VISE::_CREATE_VEHICLE_TRACKED refused request; model=0x1FD2CC6C; result="
 			.. tostring(req))
 		return
 	end
@@ -4699,7 +4699,7 @@ end
 -- fixes: on/off key, and rolling the kit back when an older save is loaded
 function SLOW.save_heat()
 	if not SLOW.heat_loaded or not SLOW.fixed("save_heat") then return end
-	local out = { clock = SLOW.game_time(), zones = {}, timers = {} }
+	local out = { clock = SLOW.game_time(), zones = {}, timers = {}, timer_sound_played = TIMER_SND.played, timer_sound_vi = TIMER_SND.vi }
 	for i, Z in pairs(SLOW.heist.zones) do
 		table.insert(out.zones, { i = i, left = Z.left, triggered = Z.triggered })
 	end
@@ -4720,6 +4720,10 @@ function SLOW.load_heat()
 	for _, e in h.timers or {} do
 		if VAULTS[e.i] then SLOW.heist.timers[e.i], SLOW.heist.seen[e.i] = e.left, true end
 	end
+	-- A restored countdown must not replay timer.wav merely because the script restarted.
+	TIMER_SND.id = nil
+	TIMER_SND.played = h.timer_sound_played == true
+	TIMER_SND.vi = h.timer_sound_vi
 	for _, e in h.zones or {} do
 		SLOW.zone_make(e.i)
 		local Z = SLOW.heist.zones[e.i]
