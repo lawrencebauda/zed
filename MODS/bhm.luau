@@ -3298,10 +3298,11 @@ function SLOW.zone_blink(Z, dt: number)
 end
 function SLOW.zone_make(i: number, dispatch_only: boolean?)
 	local v = VAULTS[i]
-	if not v or CFG.red_zone_seconds <= 0 then return end
+	if not v or (not dispatch_only and CFG.red_zone_seconds <= 0) then return end
 	SLOW.zone_clear(if SLOW.fixed("multi_zone") then i else nil)
 	local cx, cy, cz, r = SLOW.redzone_coords(i)
-	local Z = { i = i, x = cx, y = cy, z = cz, r = r, left = CFG.red_zone_seconds, armed = false, triggered = false,
+	local zone_lifetime = dispatch_only and math.max(60, tonumber(CFG.red_zone_seconds) or 600) or CFG.red_zone_seconds
+	local Z = { i = i, x = cx, y = cy, z = cz, r = r, left = zone_lifetime, armed = false, triggered = false,
 		dispatch_only = dispatch_only == true, blips = {} :: { number }, dispatch_destinations = {}, officers = {} }
 	local function red(what: string, ok: boolean, id: any)
 		if not ok or type(id) ~= "number" or id == 0 then
@@ -4694,9 +4695,16 @@ vise.on_tick(function(dt: number)
 		if S.reported or nat(N.GET_WANTED, ped) ~= 0 then
 			S.job = nil
 		elseif S.calm >= 3.0 and nat(N.WITNESSES, ped) ~= true and not in_bank_interior(S.job, jv, x, y, z) then
+			local completed_robbery = S.robbed[S.job] == true
 			S.job = nil
-			SLOW.clean_crimes(ped, "left the bank unseen")
-			SLOW.clean_left = 15
+			if completed_robbery then
+				-- Cutting the security PC must not erase GTA's native witness/crime
+				-- response after a successful vault robbery. Let the game decide stars.
+				log_("[bhm] getaway: preserving native crime/witness response after completed robbery")
+			else
+				SLOW.clean_crimes(ped, "left the bank unseen")
+				SLOW.clean_left = 15
+			end
 		end
 	end
 	do
@@ -5086,7 +5094,7 @@ function SLOW.load_heat()
 	TIMER_SND.played = h.timer_sound_played == true
 	TIMER_SND.vi = h.timer_sound_vi
 	for _, e in h.zones or {} do
-		SLOW.zone_make(e.i)
+		SLOW.zone_make(e.i, e.dispatch_only == true)
 		local Z = SLOW.heist.zones[e.i]
 		if Z then
 			Z.left, Z.triggered, Z.flips = e.left, e.triggered, 0
