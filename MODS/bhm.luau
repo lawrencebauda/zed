@@ -3,7 +3,7 @@
 
 local RELEASE = true
 local NpcDirector = require("npc_director") -- VISE v1.2.0 guarded civilian behavior presets
-local MOD_VERSION = "1.0.13"
+local MOD_VERSION = "1.0.14"
 
 -- BANK SECURITY GUARD PED MODELS (REFERENCE)
 -- Female: s_f_x_aa_securityguardbank_00
