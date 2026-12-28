@@ -2613,7 +2613,7 @@ local function npc_in_bank_interior(vi: number, v, x: number, y: number, z: numb
 	return dist(x, y, z, v.door.x, v.door.y, v.door.z) <= 20.0
 end
 
-function SLOW.panic_bank_npcs(vi: number, v, contained: boolean?): ()
+function SLOW.panic_bank_npcs(vi: number, v, contained: boolean?, random_split: boolean?): ()
 	if SLOW.panic_started[vi] then return end
 	if not WORLD_HELPERS or type(WORLD_HELPERS.get_all_peds) ~= "function" then
 		log_("bank panic: VISE world_helpers unavailable; install VISE 1.2.0 or newer")
@@ -2659,7 +2659,7 @@ function SLOW.panic_bank_npcs(vi: number, v, contained: boolean?): ()
 					else
 						-- While the player remains inside the red zone, half of the
 						-- civilians panic-flee; the other half stay at their positions.
-						local hold_position = contained == true and math.random() >= 0.5
+						local hold_position = (contained == true or random_split == true) and math.random() >= 0.5
 						SLOW.panic_civilians[vi] = SLOW.panic_civilians[vi] or {}
 						SLOW.panic_civilians[vi][npc] = true
 						table.insert(SLOW.panic_queue, {
@@ -4937,10 +4937,14 @@ vise.on_tick(function(dt: number)
 							local site = nat(N.NEAREST_SITE, zv.door.x, zv.door.y, zv.door.z, 60.0, false, false)
 							if type(site) == "number" and site ~= 0 then
 								nat(SLOW.N_TRIGGER_ALARM, site)
-								-- Do not evacuate or reposition bank NPCs on alarm activation.
-								-- NPC response waits for timer expiry + player outside red zone.
-								-- Alarm activation alone must NOT request wanted-level police response.
-								-- The existing red-zone entry check below is the sole trigger.
+								-- If the native alarm is tripped while the player is outside
+								-- the bank interior, randomly send half of the civilians fleeing.
+								-- Entering the bank or the alarm alone never requests wanted level.
+								local bank = VAULTS[Z.i]
+								if bank and not SLOW.in_bank(bank, x, y, z) then
+									SLOW.panic_bank_npcs(Z.i, bank, false, true)
+									log_(string.format("bank NPC response: early alarm outside bank; random civilian flee response at bank %d", Z.i))
+								end
 								log_("[bhm] native bank alarm activated; wanted response deferred until red-zone entry")
 								Z.site_alarm_triggered = true
 							end
