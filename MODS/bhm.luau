@@ -3666,12 +3666,31 @@ local function zone_spawn_helicopter(Z: any, player_ped: any, step: number): ()
 			local player_index = tonumber(nat(N.PLAYER_ID)) or 0
 			local ok_report, report_err = pcall(vise.native.call, N.REPORT_POLICE_SPOTTED_PLAYER[1], N.REPORT_POLICE_SPOTTED_PLAYER[2], player_ped, player_index)
 			if ok_report then
-				H.spotted, H.suspicion, H.report_cooldown, H.wanted_lost_timer = true, threshold, 5.0, 0.0
+				H.spotted, H.suspicion, H.report_cooldown, H.wanted_lost_timer = true, threshold, 2.0, 0.0
 				log_(string.format("[bhm] helicopter recognition locked; native police-spotted report sent; chase handoff next; bank=%d", Z.i))
 			else
-				H.report_cooldown = 2.0
+				H.report_cooldown = 1.0
 				log_("[bhm] helicopter witness report failed: " .. tostring(report_err))
 			end
+		end
+	end
+	-- REPORT_POLICE_SPOTTED_PLAYER is a transient native witness report. The game
+	-- can downgrade an identified suspect to Visual Lost while our helicopter's
+	-- autonomous chase task continues. Re-report periodically during an active
+	-- wanted chase so the native HUD/recognition state stays synchronized with
+	-- the helicopter that is still tracking the player. This does not raise stars
+	-- or create a new chase; it only renews the helicopter's visual identification.
+	if H.spotted and wanted > 0 and player_valid and H.report_cooldown <= 0.0 then
+		local player_index = tonumber(nat(N.PLAYER_ID)) or 0
+		local ok_refresh, refresh_err = pcall(vise.native.call,
+			N.REPORT_POLICE_SPOTTED_PLAYER[1], N.REPORT_POLICE_SPOTTED_PLAYER[2],
+			player_ped, player_index)
+		if ok_refresh then
+			H.report_cooldown = 2.0
+			log_(string.format("[bhm] helicopter visual recognition refreshed during native chase; bank=%d", Z.i))
+		else
+			H.report_cooldown = 1.0
+			log_("[bhm] helicopter recognition refresh failed: " .. tostring(refresh_err))
 		end
 	end
 	local chase_active = H.spotted and player_valid and (wanted > 0 or H.wanted_lost_timer < 8.0)
