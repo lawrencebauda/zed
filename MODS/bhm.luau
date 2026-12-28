@@ -132,7 +132,7 @@ local CFG = {
 	},
 	wanted_on_alarm = 4,           -- wanted level when the vault opens with the alarm still armed
 	bank_radius = 45.0,            -- only for vaults with no area points: "in the bank" within this distance of the door
-	debug_overlay = true,          -- boundary overlay on at every load; set false to keep it off
+	debug_overlay = false,         -- boundary visualization OFF by default; boundary geometry/logic remains active
 	debug_key = "F10",             -- shows / hides the boundary debug overlay
 	protect_width = 4.27,          -- VAULT box (green) side to side, metres (14 ft)
 	protect_depth = 5.6,           -- VAULT box front to back, metres (about 18 ft, reaches the back wall)
@@ -782,6 +782,11 @@ end
 local function world_prompt(slot: string, vi: number, spot: any, ahead: number, up: number, text: string, dt: number): boolean
 	local P = WP[slot]
 	P.want = true
+	-- Performance mode: suppress all floating 3D interaction labels/prompts.
+	-- Keep the underlying proximity checks and keyboard/controller interactions.
+	if P.id then wp_drop(slot) end
+	return false
+	--[[
 	if not PromptLib or not spot or not spot.z then return false end
 	if P.id and (P.vi ~= vi or not PromptLib.exists(P.id)) then wp_drop(slot) end
 	if not P.id then
@@ -802,6 +807,7 @@ local function world_prompt(slot: string, vi: number, spot: any, ahead: number, 
 	end
 	local ok, pressed = pcall(PromptLib.pressed, P.id)
 	return ok and pressed == true
+	]]
 end
 local function drill_prompt(vi: number, door: any, text: string, dt: number): boolean
 	return world_prompt("drill", vi, door, 0.7, 0.35, text, dt)
@@ -4994,14 +5000,12 @@ vise.on_tick(function(dt: number)
 			end
 			YAS.at_counter = COUNTER.kit and COUNTER.ent ~= nil
 			if YAS.at_counter and near_shop and KIT.texted and not KIT.drill and not YAS.pick then
-				if world_prompt("kit", 1, PICK_SPOT, COUNTER.fit.fwd, COUNTER.fit.up + 0.15, "TAKE THE VAULT KIT", dt or 0) then
-					yas_give()
-				end
+				world_prompt("kit", 1, PICK_SPOT, COUNTER.fit.fwd, COUNTER.fit.up + 0.15, "TAKE THE VAULT KIT", dt or 0)
+				if key_name(CFG.key_interact) or SLOW.pad_val(CFG.pad_interact) > 0.5 then yas_give() end
 			end
 			if near_shop and KIT.drill and YAS.list == nil and not YAS.pick and ACQ.t <= 0 and PICK_SPOT then
-				if world_prompt("buy", 1, PICK_SPOT, COUNTER.fit.fwd, COUNTER.fit.up + 0.15, "BUY DRILL CHARGES", dt or 0) then
-					yas_open_list()
-				end
+				world_prompt("buy", 1, PICK_SPOT, COUNTER.fit.fwd, COUNTER.fit.up + 0.15, "BUY DRILL CHARGES", dt or 0)
+				if key_name(CFG.key_interact) or SLOW.pad_val(CFG.pad_interact) > 0.5 then yas_open_list() end
 			end
 			local placing = want_drill and not YAS.at_counter and (COUNTER.fails or 0) < 30
 			local at_spot = (not YAS.at_counter and not placing)
