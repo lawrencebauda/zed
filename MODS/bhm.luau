@@ -2829,7 +2829,9 @@ local function zone_update_officers(Z: any, player_ped: any, step: number): ()
 				end
 			end
 			if O.phase == "patrol" or O.phase == "combat" then
-				if CFG.zone_player_engage and player_in_zone and wanted > 0 then
+				-- A wanted player can be outside the red-zone radius after earning stars elsewhere;
+				-- responding officers must still pursue instead of reverting to local patrol.
+				if CFG.zone_player_engage and wanted > 0 then
 					if O.phase ~= "combat" or O.patrol_timer >= 3.0 then
 						local ok_combat = pcall(vise.native.call, SLOW.N_TASK_COMBAT_PED[1], SLOW.N_TASK_COMBAT_PED[2], O.ped, player_ped, 0, 0, 0, 0)
 						if ok_combat then O.phase, O.patrol_timer = "combat", 0.0 end
