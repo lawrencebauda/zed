@@ -2563,9 +2563,8 @@ SLOW.panic_civilians = {}
 SLOW.panic_pending = {}
 SLOW.panic_sweep_t = 0.0
 -- GTA VI ped model reference hashes are 32-bit JOAAT values. GET_ENTITY_MODEL
--- is declared as u64 by VISE, so normalize its hexadecimal result to the low
--- 32 bits before comparing. This also handles zero/sign-extended native returns.
--- Bank security guard ped models (future reference):
+-- is declared as u64 by VISE, so normalize its result to the low 32 bits.
+-- These are the live bank-security ped models used by the bank response logic:
 -- s_f_x_aa_securityguardbank_00 = 0xF15FE649
 -- s_m_x_aa_securityguardbank_00 = 0xD30E04EA
 local BANK_SECURITY_MODELS = {
@@ -2706,50 +2705,67 @@ function SLOW.panic_bank_npcs(vi: number, v): ()
 	SLOW.panic_started[vi] = true
 	local me = player()
 	local queued = 0
+	local civilian_queued = 0
+	local responder_queued = 0
 	local security_queued = 0
+	local security_detected = 0
 	for _, npc in ipairs(peds) do
 		if npc ~= me and vise.native.handle_valid(npc) and not is_bhm_response_officer(npc) then
 			local is_player = nat(N.IS_PED_A_PLAYER, npc) == true
 			if not is_player then
 				local px, py, pz = nat(N.GET_ENTITY_COORDS, npc, true)
-				if type(px) == "number" and dist(px, py, pz, v.door.x, v.door.y, v.door.z) <= 35.0
-					and npc_in_bank_interior(vi, v, px, py, pz) then
-					-- Both named bank-security models are authorized defenders,
-					-- never civilians; they must not enter the evacuation queue.
-					local is_security = is_bank_security_ped(npc)
-					local authorized = is_bank_authorized_ped(npc)
-					if authorized then
-						-- Give each authorized responder a separate defensive position.
-						local tx, ty, tz = px, py, pz
-						for attempt = 1, 12 do
-							local angle = math.random() * math.pi * 2
-							local radius = 2.0 + math.random() * 4.0
-							local cx, cy = px + math.cos(angle) * radius, py + math.sin(angle) * radius
-							if npc_in_bank_interior(vi, v, cx, cy, pz) then
-								tx, ty = cx, cy
-								break
+				if type(px) == "number" then
+					local bank_distance = dist(px, py, pz, v.door.x, v.door.y, v.door.z)
+					-- Detect the two dedicated bank-guard models by bank proximity,
+					-- not by the civilian interior polygon. Their spawn positions can
+					-- sit just outside that polygon, but they must never be evacuated.
+					local is_security = bank_distance <= 45.0 and is_bank_security_ped(npc)
+					local in_interior = bank_distance <= 35.0 and npc_in_bank_interior(vi, v, px, py, pz)
+					if is_security then security_detected += 1 end
+					if is_security or in_interior then
+						local authorized = is_security or is_bank_authorized_ped(npc)
+						if authorized then
+							-- Keep bank guards at their current post if they spawned outside
+							-- the interior polygon; otherwise spread responders to nearby
+							-- individual defensive positions inside the bank.
+							local tx, ty, tz = px, py, pz
+						if in_interior then
+							for attempt = 1, 12 do
+								local angle = math.random() * math.pi * 2
+								local radius = 2.0 + math.random() * 4.0
+								local cx, cy = px + math.cos(angle) * radius, py + math.sin(angle) * radius
+								if npc_in_bank_interior(vi, v, cx, cy, pz) then
+									tx, ty = cx, cy
+									break
+								end
 							end
 						end
+						-- An already-posted security guard should not be displaced just
+						-- to create movement; issue the armed/guard hold at their post.
+						if is_security then tx, ty, tz = px, py, pz end
 						table.insert(SLOW.panic_queue, {
 							ped = npc, x = v.door.x, y = v.door.y, z = v.door.z,
 							tx = tx, ty = ty, tz = tz, bank = vi,
 							police = true, security = is_security
 						})
+						responder_queued += 1
 						if is_security then security_queued += 1 end
-					else
-						-- Civilians are evacuated from the bank immediately and marked
-						-- so the recurring access-control scan does not queue duplicates.
+						else
+						-- Only civilians inside the actual bank interior are evacuated.
 						SLOW.panic_civilians[vi] = SLOW.panic_civilians[vi] or {}
 						SLOW.panic_civilians[vi][npc] = true
 						table.insert(SLOW.panic_queue, make_civilian_flee_task(npc, vi, v))
+						civilian_queued += 1
 					end
 					queued += 1
+				end
 				end
 			end
 		end
 	end
 	SLOW.panic_total = SLOW.panic_total + queued
-	log_(string.format("bank panic: queued %d interior NPC(s), %d securityguardbank guard(s); civilians evacuated, authorized responders retained at bank %d (%d live peds)", queued, security_queued, vi, #peds))
+	log_(string.format("bank panic: bank %d scanned %d peds; %d bank guards detected, %d guards assigned defensive hold, %d other responders held, %d civilians evacuated",
+		vi, #peds, security_detected, security_queued, responder_queued - security_queued, civilian_queued))
 end
 
 vise.on_tick(function(_dt: number)
@@ -2872,9 +2888,6 @@ vise.on_tick(function(_dt: number)
 				finalized += 1
 			end
 		end
-	end
-	if processed > 0 and #queue == 0 and #arrivals == 0 then
-		log_(string.format("bank panic: %d interior NPC(s) assigned individual defensive positions; no flee tasks issued", SLOW.panic_total))
 	end
 end)
 
