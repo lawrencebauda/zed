@@ -4760,6 +4760,16 @@ vise.on_tick(function(dt: number)
 				if outside then
 					SLOW.zone_make(i)
 					SLOW.cctv_notice()
+				else
+					-- Timer expiry inside the bank is still a full vault-alarm
+					-- response. Do not rely on the native site alarm to award stars:
+					-- it can produce only one star depending on witness state.
+					-- Preserve any wanted level already above the configured target.
+					local alarm_wanted = math.max(w, CFG.wanted_on_alarm or 4)
+					if alarm_wanted > w then
+						nat(N.SET_WANTED, ped, alarm_wanted)
+						log_(string.format("bank alarm: timer expired inside vault; wanted level raised to %d", alarm_wanted))
+					end
 				end
 				ring(i)
 				if w == 0 and outside and nat(SLOW.N_IN_VEHICLE, ped, false) == true then
